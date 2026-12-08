@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b1117">
+    <title>Race Atlas — Privacy</title>
+    <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+    <style>
+        :root { color-scheme: dark; --bg: #0b1117; --panel: #131f27; --line: #30414a; --text: #f4f7f6; --muted: #a7b5bc; --aqua: #68d7e8; --coral: #ff896d; }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-width: 320px; background: var(--bg); color: var(--text); font: 16px/1.65 ui-sans-serif, system-ui, sans-serif; }
+        body::before { position: fixed; z-index: 0; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 10% 12%, #35d7c32b, transparent 38rem), radial-gradient(ellipse at 90% 8%, #ff765e2b, transparent 42rem); content: ""; }
+        a { color: var(--aqua); }
+        .shell { position: relative; z-index: 1; width: min(860px, calc(100% - 36px)); margin: 0 auto; padding: 28px 0 64px; }
+        header { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+        .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-size: 13px; font-weight: 800; letter-spacing: .14em; text-decoration: none; }
+        .brand img { width: 36px; height: 36px; border-radius: 10px; }
+        nav { display: flex; gap: 16px; font-size: 13px; }
+        h1 { margin: 42px 0 8px; font-size: clamp(32px, 6vw, 46px); line-height: 1.08; }
+        .lede { margin: 0 0 30px; color: var(--muted); }
+        section { padding: 20px 0; border-top: 1px solid var(--line); }
+        h2 { margin: 0 0 8px; font-size: 17px; }
+        p { margin: 0; color: var(--muted); }
+        ul { margin: 8px 0 0; padding-left: 22px; color: var(--muted); }
+        li + li { margin-top: 5px; }
+        .note { color: var(--text); }
+        @media (max-width: 520px) { header { align-items: flex-start; flex-direction: column; } h1 { margin-top: 30px; } }
+    </style>
+</head>
+<body>
+    <div class="shell">
+        <header>
+            <a class="brand" href="/"><img src="/static/icon.svg" alt=""><span>RACE ATLAS</span></a>
+            <nav aria-label="Page links"><a href="/">App</a><a href="/support">Support</a></nav>
+        </header>
+        <main>
+            <h1>Privacy</h1>
+            <p class="lede">A clear account of the data Race Atlas uses and where it is stored.</p>
+            <section>
+                <h2>Account information</h2>
+                <p>If you create an account, Race Atlas stores your email address, a salted password hash, notification email and preferences, account creation time, and IDs used to prevent duplicate alert emails. If you enable background push, the server stores this browser's push endpoint and keys, timezone, and pinned-rider IDs for reminders. Passwords are not stored in plain text.</p>
+            </section>
+            <section>
+                <h2>Browser storage</h2>
+                <p>Pinned riders, language, auto-follow preference, browser-reminder history, and notification permission are associated with this browser. Date-based browser reminders are checked while the app is open. Optional background push is stored against your account and can be disabled in Settings.</p>
+            </section>
+            <section>
+                <h2>Race data and news</h2>
+                <p>The app server requests race schedules and related information from the configured cycling data sources. News cards show publisher headlines and metadata with links to the original publishers. The app does not republish RSS descriptions. Source names and links are shown in the app.</p>
+            </section>
+            <section>
+                <h2>Assistant questions</h2>
+                <p>Questions sent to Cycling Intelligence are processed by the Race Atlas server against available race data and headlines. Questions are not saved to the account database. Do not include passwords, payment details, or other sensitive information.</p>
+            </section>
+            <section>
+                <h2>Cookies and email</h2>
+                <p>A session cookie is used for sign-in and security. If email alerts are enabled and server email is configured, notification messages are sent to the address you provide. Already delivered email cannot be recalled by deleting an account.</p>
+            </section>
+            <section>
+                <h2>Deletion and contact</h2>
+                <p>Delete your account in Settings to remove your account record, email and push subscriptions, and delivery history. The app also unsubscribes and clears saved preferences from the browser performing the deletion. To ask a privacy question, contact <span class="note">{% if support_email %}<a href="mailto:{{ support_email }}">{{ support_email }}</a>{% else %}the app operator through the Support page{% endif %}</span>.</p>
+            </section>
+        </main>
+    </div>
+</body>
+</html>

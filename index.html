@@ -1,0 +1,2907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b1117">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Race Atlas">
+    <link rel="manifest" href="/static/manifest.webmanifest">
+    <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/static/icon.svg">
+    <title>Race Atlas — Cycling leaderboard</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #0b1117;
+            --panel: #131f27;
+            --panel-soft: #1a2c35;
+            --line: #30414a;
+            --text: #f4f7f6;
+            --muted: #a7b5bc;
+            --green: #68d7e8;
+            --orange: #ffb454;
+            --red: #ff7188;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding-bottom: calc(92px + env(safe-area-inset-bottom));
+            min-width: 320px;
+            isolation: isolate;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        body::before {
+            position: fixed;
+            z-index: 0;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                radial-gradient(ellipse at 84% 8%, #ff765e42 0, transparent 42rem),
+                radial-gradient(ellipse at 7% 48%, #35d7c34a 0, transparent 38rem),
+                radial-gradient(ellipse at 91% 100%, #527dff30 0, transparent 38rem),
+                repeating-radial-gradient(ellipse at 88% 20%, transparent 0 42px, #68d7e82b 43px 44px, transparent 45px 82px),
+                linear-gradient(#c8dfe10b 1px, transparent 1px),
+                linear-gradient(90deg, #c8dfe10b 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 100% 100%, 980px 760px, 72px 72px, 72px 72px;
+            content: "";
+        }
+
+        button, input { font: inherit; }
+        button { color: inherit; }
+
+        .shell { position: relative; z-index: 1; max-width: 1440px; margin: 0 auto; padding: 28px 42px 60px; }
+        header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+        .brand { display: flex; align-items: center; gap: 12px; flex-shrink: 0; font-size: 15px; font-weight: 800; letter-spacing: .14em; white-space: nowrap; }
+        .brand-mark { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid #427e88; border-radius: 12px; background: linear-gradient(145deg, #173b42, #33262b); color: var(--green); box-shadow: 0 5px 22px #35d7c326; }
+        .brand-mark svg { width: 29px; height: 29px; }
+        .header-right { display: flex; align-items: center; gap: 18px; color: var(--muted); font-size: 13px; }
+        .live-dot { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px #68d7e888; }
+
+        .intro { margin: 54px 0 30px; }
+        .eyebrow { color: var(--green); font-size: 11px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+        h1 { margin: 10px 0 8px; font-size: clamp(32px, 5vw, 52px); letter-spacing: -.045em; line-height: 1.05; }
+        .intro p { margin: 0; color: var(--muted); font-size: 15px; }
+
+        .layout { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 20px; align-items: start; }
+        .app-page { display: none; }
+        .app-page.active { display: block; }
+        .main-column, .side-column { min-width: 0; }
+        .panel { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); }
+        .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 22px; border-bottom: 1px solid var(--line); }
+        .panel-heading-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+        .panel-heading h2 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+        .subheading { margin-top: 5px; color: var(--muted); font-size: 12px; }
+        .race-count { color: var(--muted); font-size: 12px; white-space: nowrap; }
+        .race-calendar-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 14px 20px 0; }
+        .race-calendar-tools .search { width: min(260px, 100%); }
+        .discipline-filter { min-width: 150px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: #111a14; color: var(--text); font: inherit; font-size: 11px; }
+
+        .race-list { display: flex; gap: 10px; overflow-x: auto; padding: 16px 20px 18px; scrollbar-color: var(--line) transparent; }
+        .race-card { flex: 0 0 190px; min-height: 100px; padding: 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel-soft); text-align: left; cursor: pointer; transition: border-color .15s, transform .15s, background .15s; }
+        .race-card:hover { transform: translateY(-2px); border-color: #708451; }
+        .race-card[aria-pressed="true"] { border-color: var(--green); background: #183945; box-shadow: inset 0 0 0 1px var(--green); }
+        .race-date { color: var(--muted); font-size: 11px; }
+        .race-countdown { margin-top: 5px; color: var(--orange); font-size: 10px; font-weight: 750; }
+        .race-name { margin-top: 9px; font-size: 14px; font-weight: 750; line-height: 1.25; }
+        .race-phase { display: inline-block; margin-top: 8px; color: var(--green); font-size: 10px; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; }
+        .race-phase.finished { color: var(--muted); }
+        .race-phase.upcoming { color: var(--orange); }
+
+        .leaderboard-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 22px 16px; }
+        .leaderboard-heading h2 { margin: 0; font-size: 18px; }
+        .race-meta { margin-top: 5px; color: var(--muted); font-size: 12px; }
+        .search { width: min(220px, 42%); padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; outline: none; background: #111a14; color: var(--text); font-size: 12px; }
+        .search:focus { border-color: var(--green); }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th { padding: 11px 16px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+        td { padding: 14px 16px; border-top: 1px solid #29362c; font-size: 13px; white-space: nowrap; }
+        th:first-child, td:first-child { padding-left: 22px; }
+        th:last-child, td:last-child { padding-right: 22px; }
+        .position { color: var(--muted); font-variant-numeric: tabular-nums; }
+        .rider-name { font-weight: 720; }
+        .rider-team { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+        .status { display: inline-flex; align-items: center; gap: 6px; color: #cbd6cc; font-size: 11px; }
+        .status::before { width: 6px; height: 6px; border-radius: 50%; background: #8e9c90; content: ""; }
+        .status.racing::before { background: var(--green); }
+        .status.finished::before { background: #7f9beb; }
+        .status.dns::before, .status.dnf::before { background: var(--red); }
+        .pin-button { width: 32px; height: 32px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: #718074; font-size: 18px; cursor: pointer; }
+        .pin-button:hover { border-color: var(--line); color: var(--green); }
+        .pin-button[aria-pressed="true"] { color: var(--green); }
+        .empty { padding: 36px 22px; color: var(--muted); text-align: center; font-size: 13px; }
+        .empty strong { display: block; margin-bottom: 6px; color: var(--text); font-size: 14px; }
+
+        .side-column { display: grid; gap: 20px; }
+        .favorites-list { padding: 4px 18px 16px; }
+        .favorite-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 2px; border-bottom: 1px solid #29362c; }
+        .favorite-row:last-child { border-bottom: 0; }
+        .favorite-name { font-size: 13px; font-weight: 700; }
+        .favorite-detail { margin-top: 4px; color: var(--muted); font-size: 11px; }
+        .favorite-place { color: var(--green); font-size: 12px; font-weight: 750; white-space: nowrap; }
+        .source-links { display: grid; gap: 9px; padding: 16px 20px 20px; }
+        .source-link { display: flex; align-items: center; justify-content: space-between; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); font-size: 12px; text-decoration: none; }
+        .source-link:hover { border-color: #708451; }
+        .source-link span:last-child { color: var(--muted); }
+        .feed-note { padding: 14px 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; line-height: 1.5; }
+        .feed-note strong { color: var(--text); }
+        .refresh-button { padding: 8px 11px; border: 1px solid var(--line); border-radius: 9px; background: transparent; color: var(--text); font-size: 11px; cursor: pointer; }
+        .refresh-button:hover { border-color: var(--green); }
+        .refresh-button[aria-pressed="true"] { border-color: var(--green); color: var(--green); }
+        .intel-panel { margin-top: 20px; }
+        .intel-status { padding: 0 20px 14px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+        .intel-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px 14px; }
+        .intel-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+        .intel-filter { padding: 7px 10px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: 10px; cursor: pointer; }
+        .intel-filter[aria-pressed="true"] { border-color: var(--green); color: var(--green); }
+        .intel-list { display: grid; gap: 10px; padding: 0 20px 20px; }
+        .intel-card { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-soft); }
+        .intel-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--muted); font-size: 10px; }
+        .intel-category { padding: 4px 7px; border-radius: 999px; background: #29362c; color: #d3ddce; text-transform: capitalize; }
+        .intel-title { color: var(--text); font-size: 13px; font-weight: 720; line-height: 1.45; text-decoration: none; }
+        .intel-title:hover { color: var(--green); }
+        .intel-match { margin-top: 8px; color: var(--green); font-size: 10px; }
+        .intel-empty { padding: 28px 20px; color: var(--muted); font-size: 12px; text-align: center; }
+        .intel-chat { margin-top: 20px; }
+        .intel-chat-status { padding: 0 20px 12px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+        .intel-chat-messages { display: grid; max-height: 400px; gap: 10px; overflow-y: auto; padding: 16px 20px; border-top: 1px solid var(--line); }
+        .intel-chat-bubble { max-width: 92%; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-soft); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .intel-chat-bubble.user { justify-self: end; border-color: #3e5332; background: #253321; }
+        .intel-chat-bubble.assistant { justify-self: start; }
+        .intel-chat-bubble.error { border-color: #653d38; color: #f0aaa2; }
+        .intel-chat-empty { color: var(--muted); font-size: 12px; text-align: center; }
+        .intel-chat-sources { display: grid; gap: 6px; margin-top: 9px; }
+        .intel-chat-source { color: var(--green); font-size: 10px; text-decoration: none; }
+        .intel-chat-source:hover { text-decoration: underline; }
+        .intel-chat-form { display: flex; align-items: end; gap: 9px; padding: 0 20px 18px; }
+        .intel-chat-input { flex: 1; min-width: 0; min-height: 42px; max-height: 140px; padding: 11px 12px; resize: vertical; border: 1px solid var(--line); border-radius: 10px; outline: none; background: #111a14; color: var(--text); font-size: 12px; }
+        .intel-chat-input:focus { border-color: var(--green); }
+        .intel-chat-input:disabled { opacity: .6; }
+        .action-button { padding: 9px 13px; border: 1px solid var(--green); border-radius: 10px; background: var(--green); color: #172117; font-size: 12px; font-weight: 750; cursor: pointer; white-space: nowrap; }
+        .action-button:hover { filter: brightness(1.05); }
+        .action-button:disabled { opacity: .55; cursor: wait; }
+        .secondary-button { padding: 9px 13px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--text); font-size: 12px; cursor: pointer; }
+        .bottom-nav { position: fixed; z-index: 5; right: 0; bottom: 0; left: 0; display: flex; justify-content: center; gap: 6px; overflow-x: auto; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: #111a14f2; backdrop-filter: blur(14px); }
+        .nav-button { display: grid; min-width: 76px; gap: 4px; justify-items: center; padding: 8px 10px; border: 0; border-radius: 11px; background: transparent; color: var(--muted); font-size: 10px; cursor: pointer; white-space: nowrap; }
+        .nav-button span:first-child { font-size: 17px; }
+        .nav-button[aria-current="page"] { background: #183945; color: var(--green); }
+        .page-intro { margin: 4px 0 18px; }
+        .page-intro h2 { margin: 0; font-size: 24px; }
+        .page-intro p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+        .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+        .setting-card { padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+        .setting-card h3 { margin: 0 0 7px; font-size: 14px; }
+        .setting-help { margin: 0 0 14px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+        .settings-form { display: grid; gap: 10px; }
+        .settings-form label { display: grid; gap: 6px; color: #d7dfd7; font-size: 11px; }
+        .settings-form input[type="email"], .settings-form input[type="password"], .settings-form input[type="text"], .settings-form select { width: 100%; padding: 10px 11px; border: 1px solid var(--line); border-radius: 9px; outline: none; background: #111a14; color: var(--text); font: inherit; }
+        .check-setting { display: flex !important; align-items: center; gap: 9px !important; }
+        .settings-message { min-height: 16px; color: var(--muted); font-size: 11px; }
+        .settings-message.error { color: var(--red); }
+        .settings-message.success { color: var(--green); }
+        .account-actions { display: flex; align-items: center; gap: 10px; }
+        .danger-zone { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+        .danger-zone h4 { margin: 0 0 6px; font-size: 12px; }
+        .danger-button { padding: 9px 13px; border: 1px solid #a34a62; border-radius: 9px; background: #47252f; color: #ffdbe2; font-size: 12px; font-weight: 700; cursor: pointer; }
+        .setting-links, .legal-links { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: 11px; }
+        .setting-links a, .legal-links a { color: var(--green); }
+        .reminder-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .empty-row { padding: 22px; color: var(--muted); text-align: center; }
+        .tier-filter { min-width: 150px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; background: #111a14; color: var(--text); }
+        .auth-dialog { width: min(440px, calc(100% - 28px)); padding: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); color: var(--text); box-shadow: 0 24px 90px #0009; }
+        .auth-dialog::backdrop { background: #070b08dd; backdrop-filter: blur(4px); }
+        .auth-content { padding: 24px; }
+        .setup-description { margin: 9px 0 20px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+        .auth-content h2 { margin: 0; font-size: 22px; }
+        .auth-tabs { display: flex; gap: 8px; margin: 16px 0; }
+        .auth-tabs button { flex: 1; padding: 9px; border: 1px solid var(--line); border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; }
+        .auth-tabs button.active { border-color: var(--green); color: var(--green); }
+        .auth-form { display: grid; gap: 11px; }
+        .auth-form label { display: grid; gap: 6px; color: #d7dfd7; font-size: 11px; }
+        .auth-form input { padding: 11px; border: 1px solid var(--line); border-radius: 9px; outline: none; background: #111a14; color: var(--text); }
+        .auth-error { min-height: 18px; color: var(--red); font-size: 11px; }
+        .notice { margin-bottom: 16px; padding: 12px 14px; border: 1px solid #564d2e; border-radius: 11px; background: #302b1d; color: #e7d89e; font-size: 12px; line-height: 1.5; }
+        .notice.error { border-color: #653d38; background: #301f1d; color: #f0aaa2; }
+
+        @media (max-width: 950px) {
+            .shell { padding: 24px; }
+            .layout { grid-template-columns: 1fr; }
+            .side-column { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .bottom-nav { justify-content: flex-start; }
+        }
+        @media (max-width: 700px) {
+            header { align-items: flex-start; flex-direction: column; gap: 14px; }
+            .header-right { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 9px; }
+        }
+        @media (max-width: 600px) {
+            .shell { padding: 18px 14px 40px; }
+            .header-right { font-size: 11px; }
+            .intro { margin-top: 38px; }
+            .panel-heading, .leaderboard-heading { padding-right: 15px; padding-left: 15px; }
+            .race-calendar-tools { padding-right: 14px; padding-left: 14px; }
+            .race-list { padding-right: 14px; padding-left: 14px; }
+            .race-card { flex-basis: 165px; }
+            .discipline-filter { min-width: 125px; max-width: 45vw; }
+            .side-column { grid-template-columns: 1fr; }
+            .settings-grid { grid-template-columns: 1fr; }
+            .search { width: 42%; }
+            td, th { padding-right: 12px; padding-left: 12px; }
+            th:first-child, td:first-child { padding-left: 15px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="shell">
+        <header>
+            <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="17" stroke="currentColor" stroke-width="1.5" opacity=".55"/><path d="M24 4v5m0 30v5M4 24h5m30 0h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".8"/><path d="M12 31c5-1 6-13 12-10s6 9 12-5" stroke="#ff896d" stroke-width="3" stroke-linecap="round"/><circle cx="36" cy="16" r="3" fill="#ffb454"/><circle cx="12" cy="31" r="2" fill="currentColor"/></svg></span> RACE ATLAS</div>
+            <div class="header-right"><span><span class="live-dot"></span>RACE TRACKER</span><span id="last-updated">Updating…</span><button class="refresh-button" id="install-app" type="button" hidden>Install app</button><button class="refresh-button" id="refresh" type="button">Refresh</button><button class="refresh-button" id="header-account" type="button">Sign in</button></div>
+        </header>
+
+        <section class="intro">
+            <div class="eyebrow">The season, at a glance</div>
+            <h1>Follow every move.</h1>
+            <p>Race leaderboards, start lists, and the riders you’re rooting for.</p>
+        </section>
+
+        <div id="notice" class="notice" role="status" hidden></div>
+        <section class="app-page" data-page="race">
+        <div class="layout">
+            <main class="main-column">
+                <section class="panel" aria-labelledby="races-title">
+                    <div class="panel-heading">
+                        <div><h2 id="races-title">Race calendar</h2><div class="subheading" id="event-follow-status">Following the closest event automatically</div></div>
+                        <div class="panel-heading-actions">
+                            <select class="discipline-filter" id="race-discipline-filter" aria-label="Filter by cycling discipline">
+                                <option value="all">All disciplines</option>
+                                <option value="ROA" selected>Road</option>
+                                <option value="MTB">Mountain Bike</option>
+                                <option value="BMX">BMX</option>
+                                <option value="CRO">Cyclo-cross</option>
+                                <option value="TRI">Trials</option>
+                                <option value="IND">Indoor Cycling</option>
+                                <option value="PAR">Para-cycling</option>
+                                <option value="other">Other / unspecified</option>
+                            </select>
+                            <span class="race-count" id="race-count"></span>
+                        </div>
+                    </div>
+                    <div class="race-calendar-tools">
+                        <input class="search" id="race-search" type="search" placeholder="Search races…" aria-label="Search races">
+                        <button class="refresh-button" id="auto-follow-event" type="button" aria-pressed="true">Auto-follow: On</button>
+                    </div>
+                    <div class="race-list" id="race-list" aria-label="Races"></div>
+                    <div class="empty" id="race-list-empty" hidden><strong>No races are listed for this discipline</strong>Choose another discipline or check again after the calendar updates.</div>
+                </section>
+
+                <section class="panel" style="margin-top:20px" aria-labelledby="victories-title">
+                    <div class="panel-heading">
+                        <div><h2 id="victories-title">Pinned rider victories</h2><div class="subheading" id="victories-count">All available race results</div><div class="subheading" id="victories-source-note" hidden></div></div>
+                        <div class="panel-heading-actions">
+                            <select class="tier-filter" id="victory-rider-filter" aria-label="Select pinned rider">
+                                <option value="all">All pinned riders</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table><thead><tr><th>Race</th><th>Date</th><th>Winner</th><th>Team</th><th>Victory type</th></tr></thead><tbody id="victory-rows"></tbody></table>
+                        <div class="empty" id="victories-empty" hidden></div>
+                    </div>
+                </section>
+
+                <section class="panel" style="margin-top:20px" aria-labelledby="leaderboard-title">
+                    <div class="leaderboard-heading">
+                        <div><h2 id="leaderboard-title">Leaderboard</h2><div class="race-meta" id="race-meta"></div></div>
+                        <input class="search" id="rider-search" type="search" placeholder="Find a rider…" aria-label="Find a rider">
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Pos.</th><th>Rider</th><th>Specialty</th><th>Status</th><th>Points</th><th>Pin</th></tr></thead>
+                            <tbody id="rider-rows"></tbody>
+                        </table>
+                        <div class="empty" id="riders-empty" hidden></div>
+                    </div>
+                </section>
+
+                <section class="panel intel-panel" aria-labelledby="intel-title">
+                    <div class="panel-heading">
+                        <div><h2 id="intel-title">Cycling intelligence</h2><div class="subheading">Publisher headlines, linked to source; topic tags are automatic</div></div>
+                        <button class="refresh-button" id="refresh-intelligence" type="button">Refresh stories</button>
+                    </div>
+                    <div class="intel-status" id="intelligence-status" role="status">Loading Cyclingnews and Velo reports…</div>
+                    <div class="intel-toolbar">
+                        <div class="intel-filters" role="group" aria-label="Filter cycling news">
+                            <button class="intel-filter" data-category="all" aria-pressed="true" type="button">All</button>
+                            <button class="intel-filter" data-category="race news" aria-pressed="false" type="button">Race news</button>
+                            <button class="intel-filter" data-category="results" aria-pressed="false" type="button">Results</button>
+                            <button class="intel-filter" data-category="transfers" aria-pressed="false" type="button">Transfers</button>
+                            <button class="intel-filter" data-category="crashes" aria-pressed="false" type="button">Crashes</button>
+                            <button class="intel-filter" data-category="attacks" aria-pressed="false" type="button">Attacks</button>
+                            <button class="intel-filter" data-category="schedule" aria-pressed="false" type="button">Schedule</button>
+                        </div>
+                    </div>
+                    <div class="intel-list" id="intelligence-list" aria-live="polite"></div>
+                    <div class="intel-empty" id="intelligence-empty" hidden></div>
+                </section>
+
+            </main>
+
+            <aside class="side-column">
+                <section class="panel" aria-labelledby="favorites-title">
+                    <div class="panel-heading">
+                        <div><h2 id="favorites-title">Pinned riders</h2><div class="subheading">Your personal watchlist</div></div>
+                        <span class="race-count" id="favorite-count">0 saved</span>
+                    </div>
+                    <div class="favorites-list" id="favorites-list"></div>
+                </section>
+                <section class="panel" aria-labelledby="sources-title">
+                    <div class="panel-heading">
+                        <div><h2 id="sources-title">Cycling sources</h2><div class="subheading">Race news and results</div></div>
+                    </div>
+                    <div class="source-links">
+                        <a class="source-link" href="https://www.uci.org/" target="_blank" rel="noopener noreferrer"><span>UCI</span><span>↗</span></a>
+                        <a class="source-link" href="https://www.tntsports.co.uk/cycling/" target="_blank" rel="noopener noreferrer"><span>TNT Sports Cycling</span><span>↗</span></a>
+                        <a class="source-link" href="https://www.sbs.com.au/sport/cycling" target="_blank" rel="noopener noreferrer"><span>SBS Cycling</span><span>↗</span></a>
+                    </div>
+                    <div class="feed-note" id="feed-note"></div>
+                </section>
+            </aside>
+        </div>
+        </section>
+
+        <section class="app-page" data-page="intelligence">
+            <div class="page-intro"><h2>Cycling Intelligence</h2><p>Ask about cycling reports, riders, teams, races, and imported data.</p></div>
+            <section class="panel intel-chat" aria-labelledby="intel-chat-title">
+                <div class="panel-heading">
+                    <div><h2 id="intel-chat-title">Talk to Cycling Intelligence</h2><div class="subheading">Ask about reports, riders, teams, or your race data</div></div>
+                    <button class="refresh-button" id="clear-intelligence-chat" type="button">New chat</button>
+                </div>
+                <div class="intel-chat-status" id="intel-chat-status" role="status">No API key needed. Answers use collected Cyclingnews and Velo reports and imported race data.</div>
+                <div class="intel-chat-messages" id="intel-chat-messages" aria-live="polite"></div>
+                <form class="intel-chat-form" id="intel-chat-form">
+                    <textarea class="intel-chat-input" id="intel-chat-question" maxlength="2000" rows="2" placeholder="Ask about a rider, team, race, transfer, result…" aria-label="Ask Cycling Intelligence"></textarea>
+                    <button class="action-button" id="intel-chat-submit" type="submit">Ask</button>
+                </form>
+            </section>
+        </section>
+
+        <section class="app-page active" data-page="upcoming">
+            <div class="page-intro"><h2>Upcoming races</h2><p>Official UCI schedules and registrations. Start lists and results depend on connected sources; live timing is not included.</p></div>
+            <section class="panel">
+                <div class="panel-heading"><div><h2>Race calendar</h2><div class="subheading" id="upcoming-count">0 upcoming</div></div></div>
+                <div class="race-list" id="upcoming-list"></div>
+                <div class="empty" id="upcoming-empty"><strong>No race schedule available</strong>The built-in UCI multi-discipline calendar or a connected feed will provide race dates here.</div>
+            </section>
+        </section>
+
+        <section class="app-page" data-page="riders">
+            <div class="page-intro"><h2>WorldTour riders</h2><p>Search current official UCI WorldTour team rosters. Riders are added or removed as their UCI registration changes.</p></div>
+            <section class="panel">
+                <div class="panel-heading"><div><h2>All WorldTour riders</h2><div class="subheading" id="rider-standings-source"></div></div><input class="search" id="standings-search" type="search" placeholder="Find a rider…" aria-label="Search WorldTour riders"></div>
+                <div class="table-wrap">
+                    <table><thead id="standings-head"><tr><th>Rank</th><th>Rider</th><th>Team</th><th>Season wins</th><th>Total wins</th><th>UCI points</th><th>Pin</th></tr></thead><tbody id="standings-rows"></tbody></table>
+                    <div class="empty" id="standings-empty"><strong>No WorldTour riders available</strong>The official UCI rider roster will appear here when the source is available.</div>
+                </div>
+            </section>
+        </section>
+
+        <section class="app-page" data-page="teams">
+            <div class="page-intro"><h2>Team standings</h2><p>See current UCI road team registrations across WorldTour, ProTeam, and Continental tiers. UCI points are shown where the UCI publishes a team ranking.</p></div>
+            <section class="panel">
+                <div class="panel-heading"><div><h2>UCI teams</h2><div class="subheading" id="team-standings-source"></div></div>
+                    <div class="panel-heading-actions">
+                        <input class="search" id="team-search" type="search" placeholder="Search team or country code (e.g. AUS)…" aria-label="Search teams or country">
+                        <select class="tier-filter" id="team-tier-filter" aria-label="Filter by team category"><option value="all">All categories</option><option value="worldtour">WorldTour</option><option value="proteam">ProTeam</option><option value="continental">Continental</option><option value="other">Other / unknown</option></select>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table><thead><tr><th>Rank</th><th>Team</th><th>Country</th><th>Gender</th><th>Category</th><th>Season wins</th><th>Total wins</th><th>UCI points</th></tr></thead><tbody id="team-rows"></tbody></table>
+                    <div class="empty" id="teams-empty"><strong>No UCI teams available</strong>The current UCI road team directory will appear here when the source is available.</div>
+                </div>
+            </section>
+        </section>
+
+        <section class="app-page" data-page="settings">
+            <div class="page-intro"><h2>Settings</h2><p>Manage your account, race data, and optional email alerts.</p></div>
+            <div class="settings-grid">
+                <section class="setting-card account-only" id="account-card" hidden>
+                    <h3>Account</h3><p class="setting-help">Signed in as <strong id="account-email">—</strong>. Passwords are stored as salted hashes.</p>
+                    <form class="settings-form" id="password-form">
+                        <label>Current password<input type="password" id="current-password" autocomplete="current-password" required></label>
+                        <label>New password (10–128 characters)<input type="password" id="new-password" minlength="10" maxlength="128" autocomplete="new-password" required></label>
+                        <button class="action-button" type="submit">Change password</button><div class="settings-message" id="password-message" role="status"></div>
+                    </form>
+                    <div class="account-actions"><button class="secondary-button" id="logout" type="button">Sign out</button></div>
+                    <div class="danger-zone">
+                        <h4>Delete account and server data</h4>
+                        <p class="setting-help">This permanently removes your account, alert preferences, and delivery history.</p>
+                        <form class="settings-form" id="delete-account-form">
+                            <label>Account password<input type="password" id="delete-account-password" autocomplete="current-password" required></label>
+                            <label>Type DELETE to confirm<input type="text" id="delete-account-confirmation" autocomplete="off" required></label>
+                            <button class="danger-button" type="submit">Delete account</button>
+                            <div class="settings-message" id="delete-account-message" role="status"></div>
+                        </form>
+                    </div>
+                </section>
+                <section class="setting-card account-only" id="email-alert-card" hidden>
+                    <h3>Email alerts</h3><p class="setting-help" id="email-status">Checking SMTP setup… Crash and attack alerts are sent only when the race feed reports them.</p>
+                    <form class="settings-form" id="preferences-form">
+                        <label>Email for notifications<input type="email" id="notification-email" autocomplete="email" placeholder="you@example.com"></label>
+                        <label class="check-setting"><input type="checkbox" id="notify-crashes"> Crash reports</label>
+                        <label class="check-setting"><input type="checkbox" id="notify-attacks"> Major attacks</label>
+                        <label class="check-setting"><input type="checkbox" id="notify-wins"> Pinned-rider wins</label>
+                        <button class="action-button" type="submit">Save alert settings</button>
+                        <button class="secondary-button" id="test-email" type="button">Send test email</button>
+                        <div class="settings-message" id="preferences-message" role="status"></div>
+                    </form>
+                </section>
+                <section class="setting-card account-only" id="push-alert-card" hidden>
+                    <h3>Background push</h3>
+                    <p class="setting-help">Race-day and pinned-rider win alerts can arrive while the app is closed. This device must allow notifications, and the server must have push keys configured.</p>
+                    <div class="reminder-actions">
+                        <button class="action-button" id="enable-push" type="button">Enable on this device</button>
+                        <button class="secondary-button" id="disable-push" type="button" hidden>Turn off</button>
+                    </div>
+                    <div class="settings-message" id="push-status" role="status"></div>
+                </section>
+                <section class="setting-card" id="guest-account-note" hidden>
+                    <h3>Your Race Atlas</h3><p class="setting-help">Browse races and headlines without an account. Sign in to manage email alerts or your account.</p>
+                    <button class="action-button" id="guest-sign-in" type="button">Sign in or create account</button>
+                </section>
+                <section class="setting-card">
+                    <h3>Race reminders</h3>
+                    <p class="setting-help">Race dates have no start times. Browser notifications can flag races today and pinned-rider wins while the app is open; they do not run in the background.</p>
+                    <div class="reminder-actions">
+                        <button class="action-button" id="enable-reminders" type="button">Enable browser notifications</button>
+                        <button class="secondary-button" id="disable-reminders" type="button" hidden>Turn off</button>
+                    </div>
+                    <div class="settings-message" id="reminder-status" role="status"></div>
+                </section>
+                <section class="setting-card">
+                    <h3>Data and updates</h3><p class="setting-help" id="data-settings-note">Checking race data source…</p>
+                    <button class="secondary-button" id="refresh-data" type="button">Refresh race data</button>
+                    <p class="setting-help">Cyclingnews and Velo headlines are fetched only after the operator confirms reuse permission and sets <code>NEWS_FEEDS_ALLOWED=1</code>. Categories are automatic labels, not verified incident claims. Official UCI schedules, rider rosters, and team rankings are built in; additional results, start lists, standings, and incidents can be supplied by an HTTPS JSON feed at <code>RACE_DATA_URL</code>. The UCI calendar does not include results or rider specialties.</p>
+                    <p class="setting-help">Race schedules refresh while the app is open. The built-in UCI calendar, rider roster, and team data refresh at least every five minutes when available. Browser reminders are checked while the app is open; email alerts require a connected incident feed and server SMTP settings.</p>
+                </section>
+                <section class="setting-card">
+                    <h3>Language</h3>
+                    <p class="setting-help">Choose the language used for the app interface. Race names, rider names, and publisher reports stay in their original language.</p>
+                    <label class="settings-form" for="language-select">App language
+                        <select id="language-select">
+                            <option value="en">English</option>
+                            <option value="es">Español</option>
+                            <option value="fr">Français</option>
+                        </select>
+                    </label>
+                </section>
+            </div>
+            <p class="setting-links"><a href="/privacy">Privacy policy</a><a href="/support">Support</a></p>
+        </section>
+
+        <nav class="bottom-nav" id="bottom-nav" aria-label="Main navigation">
+            <button class="nav-button" data-target="upcoming" aria-current="page" type="button"><span>▣</span><span>Upcoming</span></button>
+            <button class="nav-button" data-target="race" type="button"><span>◉</span><span>Race</span></button>
+            <button class="nav-button" data-target="intelligence" type="button"><span>✦</span><span>Intelligence</span></button>
+            <button class="nav-button" data-target="riders" type="button"><span>♙</span><span>Riders</span></button>
+            <button class="nav-button" data-target="teams" type="button"><span>♧</span><span>Teams</span></button>
+            <button class="nav-button" data-target="settings" type="button"><span>⚙</span><span>Settings</span></button>
+        </nav>
+    </div>
+    <dialog class="auth-dialog" id="auth-dialog" aria-labelledby="auth-title">
+        <div class="auth-content">
+            <div class="eyebrow">Race Atlas account</div><h2 id="auth-title">Welcome</h2>
+            <p class="setup-description">Browse races and headlines without an account. Sign in to save account settings and email alerts.</p>
+            <div class="auth-tabs"><button id="show-login" class="active" type="button">Sign in</button><button id="show-register" type="button">Create account</button></div>
+            <form class="auth-form" id="login-form">
+                <label>Email<input id="login-email" name="email" type="email" autocomplete="username" required></label>
+                <label>Password<input id="login-password" name="password" type="password" autocomplete="current-password" required></label>
+                <div class="auth-error" id="login-error" role="alert"></div><button class="action-button" type="submit">Sign in</button>
+            </form>
+            <form class="auth-form" id="register-form" hidden>
+                <label>Email<input id="register-email" name="email" type="email" autocomplete="email" required></label>
+                <label>Password (10–128 characters)<input id="register-password" name="password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label>
+                <div class="auth-error" id="register-error" role="alert"></div><button class="action-button" type="submit">Create account</button>
+            </form>
+            <button class="secondary-button" id="continue-guest" type="button">Continue browsing as guest</button>
+            <div class="legal-links"><a href="/privacy">Privacy</a><a href="/support">Support</a></div>
+        </div>
+    </dialog>
+
+    <script>
+        const raceList = document.querySelector("#race-list");
+        const riderRows = document.querySelector("#rider-rows");
+        const favoritesList = document.querySelector("#favorites-list");
+        const notice = document.querySelector("#notice");
+        const searchInput = document.querySelector("#rider-search");
+        const raceSearchInput = document.querySelector("#race-search");
+        const raceDisciplineFilter = document.querySelector("#race-discipline-filter");
+        const autoFollowButton = document.querySelector("#auto-follow-event");
+        const intelligenceList = document.querySelector("#intelligence-list");
+        const intelligenceStatus = document.querySelector("#intelligence-status");
+        const intelligenceChatMessages = document.querySelector("#intel-chat-messages");
+        const intelligenceChatQuestion = document.querySelector("#intel-chat-question");
+        const intelligenceChatSubmit = document.querySelector("#intel-chat-submit");
+        const authDialog = document.querySelector("#auth-dialog");
+        const FAVORITES_KEY = "peloton-pinned-riders";
+        const REMINDER_ENABLED_KEY = "race-atlas-reminders-enabled";
+        const REMINDER_HISTORY_KEY = "race-atlas-reminder-history";
+        let races = [];
+        let riderStandings = [];
+        let riderRoster = [];
+        let pcsRiderProfiles = [];
+        let pcsRiderVictories = [];
+        let pcsRiderVictorySourceInfo = null;
+        let pcsRiderVictoriesRequest = 0;
+        let teamStandings = [];
+        let incidents = [];
+        let selectedRaceId = null;
+        let selectedVictoryRiderId = "all";
+        let autoFollowEvent = loadAutoFollowPreference();
+        let favorites = loadFavorites();
+        let csrfToken = "";
+        let signedInUser = null;
+        let userSettings = null;
+        let intelligenceArticles = [];
+        let intelligenceCategory = "all";
+        let intelligenceChatHistory = [];
+        let intelligenceChatBusy = false;
+        let installPrompt = null;
+        let racesLoading = false;
+        let intelligenceLoading = false;
+        let lastRacesLoadedAt = 0;
+        let lastIntelligenceLoadedAt = 0;
+        let raceSourceInfo = null;
+        let raceDataLive = false;
+        let raceDataSource = "";
+        let raceLoadError = "";
+        let intelligenceSources = [];
+        let intelligenceUpdatedAt = null;
+        let intelligenceLoadError = "";
+        let noticeMessage = "";
+        let noticeIsError = false;
+        let noticeValues = {};
+        const LANGUAGE_KEY = "peloton-language";
+        const translations = {
+            es: {
+                "Race Atlas — Cycling leaderboard": "Race Atlas — Clasificación de ciclismo",
+                "Updating…": "Actualizando…",
+                "Auto-follow: On": "Seguimiento automático: Activado",
+                "Signed in as": "Sesión iniciada como",
+                ". Community data is labeled by source and not independently verified.": ". Los datos comunitarios indican su fuente y no se verifican de forma independiente.",
+                "RACE TRACKER": "SEGUIMIENTO DE CARRERAS",
+                "Races": "Carreras",
+                "Refresh": "Actualizar",
+                "Account": "Cuenta",
+                "The season, at a glance": "La temporada, de un vistazo",
+                "Follow every move.": "Sigue cada movimiento.",
+                "Race leaderboards, start lists, and the riders you’re rooting for.": "Clasificaciones, listas de salida y tus ciclistas favoritos.",
+                "Race calendar": "Calendario de carreras",
+                "Search races…": "Buscar carreras…",
+                "Search races": "Buscar carreras",
+                "No races match this search": "No hay carreras que coincidan",
+                "Try a different race name, location, or country.": "Prueba con otro nombre de carrera, ubicación o país.",
+                "No races are listed for this discipline": "No hay carreras en esta disciplina",
+                "Choose another discipline or check again after the calendar updates.": "Elige otra disciplina o vuelve a comprobarlo tras actualizar el calendario.",
+                "Filter by cycling discipline": "Filtrar por disciplina de ciclismo",
+                "All disciplines": "Todas las disciplinas",
+                "Road": "Carretera",
+                "Mountain Bike": "Ciclismo de montaña",
+                "BMX": "BMX",
+                "Cyclo-cross": "Ciclocross",
+                "Trials": "Trial",
+                "Indoor Cycling": "Ciclismo indoor",
+                "Para-cycling": "Paraciclismo",
+                "Other / unspecified": "Otra / sin especificar",
+                "Following the closest event automatically": "Siguiendo automáticamente el evento más próximo",
+                "Auto-follow: {state}": "Seguimiento automático: {state}",
+                "On": "Activado",
+                "Off": "Desactivado",
+                "Following the closest event in {discipline} · schedule refreshes every minute": "Siguiendo el evento más próximo de {discipline} · calendario actualizado cada minuto",
+                "Following the closest live or upcoming event · schedule refreshes every minute": "Siguiendo la carrera en curso o la próxima · calendario actualizado cada minuto",
+                "Auto-follow is ready; connect a race schedule feed to select an event": "El seguimiento está listo; conecta una fuente de calendario para elegir una carrera",
+                "Manual event selected · turn auto-follow on to track the closest event": "Carrera seleccionada manualmente · activa el seguimiento automático para seguir la más próxima",
+                "Leaderboard": "Clasificación",
+                "Find a rider…": "Buscar ciclista…",
+                "Find a rider": "Buscar ciclista",
+                "Pos.": "Pos.",
+                "Rider": "Ciclista",
+                "Status": "Estado",
+                "Points": "Puntos",
+                "Specialty": "Especialidad",
+                "Not listed": "No indicada",
+                "Pinned rider victories": "Victorias de ciclistas fijados",
+                "All available race results": "Todos los resultados disponibles",
+                "All pinned riders": "Todos los ciclistas fijados",
+                "No race results available": "No hay resultados disponibles",
+                "Pinned rider results unavailable": "No hay resultados de los ciclistas fijados",
+                "Pinned rider results are loading.": "Se están cargando los resultados de los ciclistas fijados.",
+                "The built-in UCI calendar provides dates, not race results. Connect a results feed to track wins.": "El calendario UCI integrado ofrece fechas, no resultados. Conecta una fuente de resultados para seguir las victorias.",
+                "No pinned rider wins in the available results.": "No hay victorias de ciclistas fijados en los resultados disponibles.",
+                "{count} victories": "{count} victorias",
+                "Not specified": "No especificado",
+                "Bunch sprint": "Esprint masivo",
+                "Breakaway victory": "Victoria en fuga",
+                "Breakaway sprint victory": "Victoria al esprint desde la fuga",
+                "Pin": "Fijar",
+                "In progress": "En curso",
+                "Upcoming": "Próxima",
+                "Finished": "Finalizada",
+                "Pinned riders": "Ciclistas fijados",
+                "Your personal watchlist": "Tu lista de seguimiento",
+                "{count} saved": "{count} guardados",
+                "Pin a rider from any race to keep them here.": "Fija un ciclista de cualquier carrera para verlo aquí.",
+                "Cycling sources": "Fuentes de ciclismo",
+                "Race news and results": "Noticias y resultados de carreras",
+                "Open source": "Abrir fuente",
+                "Race feed: ": "Fuente de carreras: ",
+                "No race data source is available yet.": "Aún no hay una fuente de datos de carreras disponible.",
+                "Upcoming races": "Próximas carreras",
+                "Official UCI race dates across disciplines are shown here; start lists appear when published by a connected feed.": "Aquí se muestran las fechas oficiales de carreras UCI de distintas disciplinas; las listas de salida aparecen cuando las publica una fuente conectada.",
+                "{count} upcoming": "{count} próximas",
+                "No race schedule available": "No hay calendario de carreras disponible",
+                "The built-in UCI multi-discipline calendar or a connected feed will provide race dates here.": "El calendario UCI multidisciplinar integrado o una fuente conectada proporcionará aquí las fechas de las carreras.",
+                "Major victories": "Victorias importantes",
+                "Finished race wins by riders you have pinned, based on the configured results feed.": "Victorias en carreras finalizadas de tus ciclistas fijados, según la fuente de resultados configurada.",
+                "Your pinned riders": "Tus ciclistas fijados",
+                "Race wins this season": "Victorias de esta temporada",
+                "Race": "Carrera",
+                "Date": "Fecha",
+                "Winner": "Ganador",
+                "Team": "Equipo",
+                "No pinned-rider victories in this feed": "No hay victorias de ciclistas fijados en esta fuente",
+                "Pin riders; race results appear when included in a connected feed.": "Fija ciclistas; los resultados aparecen cuando una fuente conectada los incluye.",
+                "Rider standings": "Clasificación de ciclistas",
+                "Season wins and UCI points from your race data source. Unknown values stay blank, not guessed.": "Victorias de temporada y puntos UCI de tu fuente de datos. Los valores desconocidos quedan en blanco.",
+                "Pro rider leaderboard": "Clasificación de ciclistas profesionales",
+                "Rider rankings from {source}": "Clasificación de ciclistas de {source}",
+                "Wins derived from finished race results; UCI points need an explicit standings feed": "Victorias calculadas a partir de resultados; los puntos UCI requieren una fuente de clasificación",
+                "Rank": "Puesto",
+                "Season wins": "Victorias de temporada",
+                "Total wins": "Victorias totales",
+                "UCI points": "Puntos UCI",
+                "Search rider standings": "Buscar en la clasificación",
+                "No rider standings available": "No hay clasificación de ciclistas disponible",
+                "Configure a feed with a rider_standings array or race results.": "Configura una fuente con rider_standings o resultados de carreras.",
+                "Team standings": "Clasificación de equipos",
+                "See current UCI road team registrations across WorldTour, ProTeam, and Continental tiers. UCI points are shown where the UCI publishes a team ranking.": "Consulta los equipos de carretera actualmente registrados en la UCI en las categorías WorldTour, ProTeam y Continental. Los puntos UCI aparecen cuando la UCI publica una clasificación de equipos.",
+                "UCI teams": "Equipos UCI",
+                "Search team or country…": "Buscar equipo o país…",
+                "Search team or country code (e.g. AUS)…": "Buscar equipo o código de país (p. ej., AUS)…",
+                "Search teams or country": "Buscar equipos o país",
+                "Gender": "Género",
+                "Men": "Hombres",
+                "Women": "Mujeres",
+                "Filter by team category": "Filtrar por categoría de equipo",
+                "All categories": "Todas las categorías",
+                "WorldTour": "WorldTour",
+                "ProTeam": "ProTeam",
+                "Continental": "Continental",
+                "Other / unknown": "Otro / desconocido",
+                "Category": "Categoría",
+                "Team entries and available rankings from {source}": "Equipos y clasificaciones disponibles de {source}",
+                "No UCI teams available": "No hay equipos UCI disponibles",
+                "The current UCI road team directory will appear here when the source is available.": "El directorio actual de equipos UCI de carretera aparecerá aquí cuando la fuente esté disponible.",
+                "Wins derived from finished race results; UCI team points and categories need a team feed": "Victorias calculadas a partir de resultados; los puntos y categorías UCI requieren una fuente de equipos",
+                "No team standings available": "No hay clasificación de equipos disponible",
+                "UCI country code: {country}": "Código de país UCI: {country}",
+                "Connect a community source that publishes team rankings and categories.": "Conecta una fuente comunitaria con clasificaciones y categorías de equipos.",
+                "Settings": "Ajustes",
+                "Manage your account, race data, and optional email alerts.": "Administra tu cuenta, los datos de carreras y las alertas por correo.",
+                "Account": "Cuenta",
+                "Signed in as ": "Sesión iniciada como ",
+                ". Passwords are stored as salted hashes.": ". Las contraseñas se guardan como hashes con sal.",
+                "Current password": "Contraseña actual",
+                "New password (10–128 characters)": "Nueva contraseña (10–128 caracteres)",
+                "Change password": "Cambiar contraseña",
+                "Sign out": "Cerrar sesión",
+                "Email alerts": "Alertas por correo",
+                "Checking SMTP setup… Crash and attack alerts are sent only when the race feed reports them.": "Comprobando SMTP… Las alertas de caídas y ataques solo se envían si la fuente los informa.",
+                "Email for notifications": "Correo para notificaciones",
+                "Crash reports": "Informes de caídas",
+                "Major attacks": "Ataques importantes",
+                "Pinned-rider wins": "Victorias de ciclistas fijados",
+                "Save alert settings": "Guardar ajustes de alertas",
+                "Send test email": "Enviar correo de prueba",
+                "Data and updates": "Datos y actualizaciones",
+                "Checking race data source…": "Comprobando la fuente de datos de carreras…",
+                "Collecting the latest cycling reports…": "Recopilando las últimas noticias de ciclismo…",
+                "0 saved": "0 guardados",
+                "0 upcoming": "0 próximas",
+                "{count} races": "{count} carreras",
+                "Unpin": "Quitar fijado",
+                "Unknown": "Desconocido",
+                "Refresh race data": "Actualizar datos de carreras",
+                "While you are signed in and the app is open, it checks for race updates every minute. Built-in UCI calendar and team data refresh at least every five minutes when available. It cannot update while the app or computer is off. Email delivery requires the computer to be on, Flask running, an incident feed, and server SMTP settings.": "Mientras tienes sesión iniciada y la aplicación está abierta, busca actualizaciones de carreras cada minuto. El calendario y los datos de equipos de la UCI se actualizan al menos cada cinco minutos cuando están disponibles. No se actualiza si la aplicación o el equipo están apagados. El correo requiere que el equipo esté encendido, Flask en ejecución y SMTP configurado.",
+                "Language": "Idioma",
+                "Choose the language used for the app interface. Race names, rider names, and publisher reports stay in their original language.": "Elige el idioma de la interfaz. Los nombres de carreras y ciclistas, y los artículos, conservan su idioma original.",
+                "App language": "Idioma de la aplicación",
+                "Main navigation": "Navegación principal",
+                "Victories": "Victorias",
+                "Riders": "Ciclistas",
+                "WorldTour riders": "Ciclistas del WorldTour",
+                "All WorldTour riders": "Todos los ciclistas del WorldTour",
+                "Search current official UCI WorldTour team rosters. Riders appear or disappear as their UCI registration changes.": "Busca en las plantillas oficiales actuales del UCI WorldTour. Los ciclistas aparecen o desaparecen cuando cambia su registro UCI.",
+                "Search current official UCI WorldTour team rosters. Riders are added or removed as their UCI registration changes.": "Busca en las plantillas oficiales actuales del UCI WorldTour. Los ciclistas se añaden o eliminan cuando cambia su registro UCI.",
+                "Search WorldTour riders": "Buscar ciclistas del WorldTour",
+                "Country": "País",
+                "Search the WorldTour rider directory": "Buscar en el directorio de ciclistas del WorldTour",
+                "WorldTour roster · not on selected start list": "Plantilla WorldTour · no está en la lista de salida seleccionada",
+                "{source} roster · {count} riders · refreshed {time}": "Plantilla de {source} · {count} ciclistas · actualizada {time}",
+                "No WorldTour riders available": "No hay ciclistas del WorldTour disponibles",
+                "Teams": "Equipos",
+                "Intelligence": "Inteligencia",
+                "Cycling Intelligence": "Inteligencia ciclista",
+                "Ask about cycling reports, riders, teams, races, and imported data.": "Pregunta sobre noticias de ciclismo, ciclistas, equipos, carreras y datos importados.",
+                "Cycling intelligence": "Información ciclista",
+                "Cycling news collected and organized automatically": "Noticias ciclistas recopiladas y organizadas automáticamente",
+                "Refresh stories": "Actualizar noticias",
+                "Loading Cyclingnews and Velo reports…": "Cargando noticias de Cyclingnews y Velo…",
+                "Filter cycling news": "Filtrar noticias ciclistas",
+                "All": "Todo",
+                "Race news": "Noticias de carreras",
+                "Results": "Resultados",
+                "Transfers": "Fichajes",
+                "Crashes": "Caídas",
+                "Attacks": "Ataques",
+                "Schedule": "Calendario",
+                "Talk to Cycling Intelligence": "Habla con la inteligencia ciclista",
+                "Ask about reports, riders, teams, or your race data": "Pregunta sobre noticias, ciclistas, equipos o tus datos de carreras",
+                "New chat": "Nuevo chat",
+                "No API key needed. Answers use collected Cyclingnews and Velo reports and imported race data.": "No se necesita clave de API. Las respuestas usan noticias de Cyclingnews y Velo y datos de carreras importados.",
+                "Ask about a rider, team, race, transfer, result…": "Pregunta por un ciclista, equipo, carrera, fichaje o resultado…",
+                "Ask Cycling Intelligence": "Preguntar a la inteligencia ciclista",
+                "Ask": "Preguntar",
+                "Try “What’s the latest transfer news about Roglič?” or “What do my race results say about [rider]?”": "Prueba «¿Cuáles son las últimas noticias de fichajes sobre Roglič?» o «¿Qué dicen mis resultados sobre [ciclista]?»",
+                "Searching cycling reports and race data…": "Buscando en noticias ciclistas y datos de carreras…",
+                "Rider mentions: {names}{pinned}": "Ciclistas mencionados: {names}{pinned}",
+                " · includes pinned rider": " · incluye un ciclista fijado",
+                "No stories match this topic.": "No hay noticias sobre este tema.",
+                "No cycling stories are available right now. Check the source status above and try refreshing.": "No hay noticias ciclistas disponibles. Comprueba el estado de las fuentes e inténtalo de nuevo.",
+                "Updated {time}. {sources}. Stories link to their publishers; categories are automatic topic tags, not verified incident claims.": "Actualizado {time}. {sources}. Las noticias enlazan a sus editores; las categorías son etiquetas automáticas, no incidentes verificados.",
+                "{name}: {count} stories": "{name}: {count} noticias",
+                "{name}: unavailable ({message})": "{name}: no disponible ({message})",
+                "Updated {time}": "Actualizado {time}",
+                "No live race-data feed is configured. Set RACE_DATA_URL on the Flask server.": "No hay una fuente de carreras configurada. Define RACE_DATA_URL en el servidor Flask.",
+                "The built-in UCI source is not available. Check the server connection or configure RACE_DATA_URL.": "La fuente UCI integrada no está disponible. Comprueba la conexión del servidor o configura RACE_DATA_URL.",
+                "Connected to {source}.": "Conectado a {source}.",
+                "Updated {time}": "Actualizado {time}",
+                "Start list not yet available": "Lista de salida aún no disponible",
+                "Auto-follow": "Seguimiento automático",
+                "Welcome": "Bienvenido",
+                "Welcome back": "Bienvenido de nuevo",
+                "Create your account": "Crear una cuenta",
+                "Race Atlas account": "Cuenta de Race Atlas",
+                "Create a local account or sign in. Passwords are stored only as salted hashes on this computer.": "Crea una cuenta local o inicia sesión. Las contraseñas se guardan como hashes con sal en este equipo.",
+                "Sign in": "Iniciar sesión",
+                "Create account": "Crear cuenta",
+                "Email": "Correo electrónico",
+                "Password": "Contraseña",
+                "Password (10–128 characters)": "Contraseña (10–128 caracteres)",
+                "No race data feed is configured. Live race schedules and standings are unavailable until a source is connected.": "No hay una fuente de carreras configurada. El calendario y las clasificaciones estarán disponibles al conectar una fuente.",
+                "No race schedule is connected": "No hay un calendario de carreras conectado",
+                "Update failed": "Error al actualizar",
+                "Could not load race data: {error}": "No se pudieron cargar los datos de carreras: {error}",
+                "Could not start the app: {error}": "No se pudo iniciar la aplicación: {error}",
+                "Alert settings saved.": "Ajustes de alertas guardados.",
+                "Password changed.": "Contraseña cambiada.",
+                "Test email sent.": "Correo de prueba enviado.",
+                "Updated {time}.": "Actualizado {time}.",
+                "Install app": "Instalar aplicación",
+                "Cycling news collected and organized automatically": "Noticias ciclistas recopiladas y organizadas automáticamente",
+                "No API key needed. Answers use collected Cyclingnews and Velo reports and imported race data.": "No se necesita clave de API. Las respuestas usan noticias de Cyclingnews y Velo y datos de carreras importados.",
+                "Season wins and UCI points from your race data source. Unknown values stay blank, not guessed.": "Victorias de temporada y puntos UCI de tu fuente de datos. Los valores desconocidos quedan en blanco.",
+                "Community data is labeled by source and not independently verified.": "Los datos comunitarios indican su fuente y no se verifican de forma independiente.",
+                "Checking race data source…": "Comprobando la fuente de datos de carreras…",
+                "Cycling Intelligence automatically gathers articles from Cyclingnews and Velo RSS feeds, tags topics, and matches rider names from imported race data. It needs no AI API key. News categories are automatic labels, not confirmed incident reports. The official UCI multi-discipline race calendar, WorldTour rider directory, and team rankings are built in; additional race results, start lists, standings, and incidents can be supplied by an HTTPS JSON feed at": "Cycling Intelligence recopila artículos de Cyclingnews y Velo, clasifica temas y busca nombres de ciclistas en los datos importados. No necesita una clave de IA. Las categorías son etiquetas automáticas, no informes confirmados. El calendario oficial multidisciplinar de carreras UCI, el directorio de ciclistas del WorldTour y las clasificaciones por equipos están integrados; se pueden añadir resultados, listas de salida, clasificaciones e incidentes mediante una fuente JSON HTTPS en",
+                "; its schema has": "; su esquema incluye",
+                ", optional": ", opcional",
+                ", and": " y",
+                "All race data is attributed to its source; the UCI calendar does not include live timing or start lists.": "Todos los datos indican su fuente; el calendario UCI no incluye tiempos en directo ni listas de salida.",
+                "While you are signed in and the app is open, it checks for race updates every minute. Built-in UCI calendar, rider roster, and team data refresh at least every five minutes when available. It cannot update while the app or computer is off. Email delivery requires the computer to be on, Flask running, an incident feed, and server SMTP settings.": "Mientras tienes sesión iniciada y la aplicación está abierta, busca actualizaciones de carreras cada minuto. El calendario, la plantilla de ciclistas y los datos de equipos de la UCI se actualizan al menos cada cinco minutos cuando están disponibles. No se actualiza si la aplicación o el equipo están apagados. El correo requiere que el equipo esté encendido, Flask en ejecución y SMTP configurado.",
+                "Create a local account or sign in. Passwords are stored only as salted hashes on this computer.": "Crea una cuenta local o inicia sesión. Las contraseñas se guardan como hashes con sal en este equipo.",
+                "Checking SMTP setup… Crash and attack alerts are sent only when the race feed reports them.": "Comprobando SMTP… Las alertas de caídas y ataques solo se envían si la fuente los informa.",
+                "Auto-follow will select the closest live or upcoming event after the calendar loads.": "El seguimiento automático elegirá la carrera en curso o próxima cuando se cargue el calendario.",
+                "Location not listed": "Ubicación no indicada",
+                "No matching riders": "No se encontraron ciclistas",
+                "Try another name or team.": "Prueba con otro nombre o equipo.",
+                "No rider data available": "No hay datos de ciclistas disponibles",
+                "This race has no start list or results yet.": "Esta carrera aún no tiene lista de salida ni resultados.",
+                "Team not listed": "Equipo no indicado",
+                "Start list": "Lista de salida",
+                "Racing": "Compitiendo",
+                "No race data feed is configured. Live race schedules and standings are unavailable until a source is connected.": "No hay una fuente de carreras configurada. El calendario y las clasificaciones estarán disponibles al conectar una fuente.",
+                "Cycling news could not be loaded": "No se pudieron cargar las noticias de ciclismo",
+                "SMTP is configured. Alerts use only incidents and results from your data feed.": "SMTP está configurado. Las alertas usan solo incidentes y resultados de tu fuente.",
+                "SMTP is not configured on Flask yet. Set SMTP_HOST and SMTP_FROM on the server to send email.": "SMTP aún no está configurado en Flask. Define SMTP_HOST y SMTP_FROM en el servidor para enviar correos.",
+                "{count} new race alert email(s) sent.": "Se enviaron {count} nuevas alertas por correo.",
+                "Could not save the language preference.": "No se pudo guardar la preferencia de idioma.",
+                "Could not load race data: {error}": "No se pudieron cargar los datos de carreras: {error}",
+                "Could not start the app: {error}": "No se pudo iniciar la aplicación: {error}",
+                "Your browser could not save the language preference.": "Tu navegador no pudo guardar la preferencia de idioma.",
+                "Your browser could not save pinned riders. Check its storage settings.": "Tu navegador no pudo guardar los ciclistas fijados. Comprueba los ajustes de almacenamiento.",
+                "Your browser could not save the auto-follow preference.": "Tu navegador no pudo guardar la preferencia de seguimiento automático."
+            },
+            fr: {
+                "Race Atlas — Cycling leaderboard": "Race Atlas — Classement cycliste",
+                "Updating…": "Actualisation…",
+                "Auto-follow: On": "Suivi automatique : activé",
+                "Signed in as": "Connecté en tant que",
+                ". Community data is labeled by source and not independently verified.": ". Les données communautaires indiquent leur source et ne sont pas vérifiées indépendamment.",
+                "RACE TRACKER": "SUIVI DES COURSES",
+                "Races": "Courses",
+                "Refresh": "Actualiser",
+                "Account": "Compte",
+                "The season, at a glance": "La saison en un coup d’œil",
+                "Follow every move.": "Suivez chaque mouvement.",
+                "Race leaderboards, start lists, and the riders you’re rooting for.": "Classements, listes de départ et coureurs que vous soutenez.",
+                "Race calendar": "Calendrier des courses",
+                "Search races…": "Rechercher des courses…",
+                "Search races": "Rechercher des courses",
+                "No races match this search": "Aucune course ne correspond à cette recherche",
+                "Try a different race name, location, or country.": "Essayez un autre nom de course, lieu ou pays.",
+                "No races are listed for this discipline": "Aucune course n’est répertoriée pour cette discipline",
+                "Choose another discipline or check again after the calendar updates.": "Choisissez une autre discipline ou réessayez après l’actualisation du calendrier.",
+                "Filter by cycling discipline": "Filtrer par discipline cycliste",
+                "All disciplines": "Toutes les disciplines",
+                "Road": "Route",
+                "Mountain Bike": "VTT",
+                "BMX": "BMX",
+                "Cyclo-cross": "Cyclo-cross",
+                "Trials": "Trial",
+                "Indoor Cycling": "Cyclisme en salle",
+                "Para-cycling": "Para-cyclisme",
+                "Other / unspecified": "Autre / non précisé",
+                "Following the closest event automatically": "Suivi automatique de l’épreuve la plus proche",
+                "Auto-follow: {state}": "Suivi automatique : {state}",
+                "On": "Activé",
+                "Off": "Désactivé",
+                "Following the closest event in {discipline} · schedule refreshes every minute": "Suivi de l’épreuve {discipline} la plus proche · calendrier actualisé chaque minute",
+                "Following the closest live or upcoming event · schedule refreshes every minute": "Suivi de la course en cours ou à venir la plus proche · calendrier actualisé chaque minute",
+                "Auto-follow is ready; connect a race schedule feed to select an event": "Le suivi est prêt ; connectez un calendrier de courses pour choisir une épreuve",
+                "Manual event selected · turn auto-follow on to track the closest event": "Épreuve sélectionnée manuellement · activez le suivi automatique pour suivre la plus proche",
+                "Leaderboard": "Classement",
+                "Find a rider…": "Rechercher un coureur…",
+                "Find a rider": "Rechercher un coureur",
+                "Pos.": "Pos.",
+                "Rider": "Coureur",
+                "Status": "Statut",
+                "Points": "Points",
+                "Specialty": "Spécialité",
+                "Not listed": "Non indiquée",
+                "Pinned rider victories": "Victoires des coureurs épinglés",
+                "All available race results": "Tous les résultats disponibles",
+                "All pinned riders": "Tous les coureurs épinglés",
+                "No race results available": "Aucun résultat disponible",
+                "Pinned rider results unavailable": "Résultats des coureurs épinglés indisponibles",
+                "Pinned rider results are loading.": "Chargement des résultats des coureurs épinglés.",
+                "The built-in UCI calendar provides dates, not race results. Connect a results feed to track wins.": "Le calendrier UCI intégré fournit les dates, pas les résultats. Connectez un flux de résultats pour suivre les victoires.",
+                "No pinned rider wins in the available results.": "Aucune victoire de coureur épinglé dans les résultats disponibles.",
+                "{count} victories": "{count} victoires",
+                "Not specified": "Non spécifié",
+                "Bunch sprint": "Sprint du peloton",
+                "Breakaway victory": "Victoire en échappée",
+                "Breakaway sprint victory": "Victoire au sprint depuis l’échappée",
+                "Pin": "Épingler",
+                "In progress": "En cours",
+                "Upcoming": "À venir",
+                "Finished": "Terminée",
+                "Pinned riders": "Coureurs épinglés",
+                "Your personal watchlist": "Votre liste de suivi",
+                "{count} saved": "{count} enregistrés",
+                "Pin a rider from any race to keep them here.": "Épinglez un coureur depuis une course pour le retrouver ici.",
+                "Cycling sources": "Sources cyclistes",
+                "Race news and results": "Actualités et résultats des courses",
+                "Open source": "Ouvrir la source",
+                "Race feed: ": "Flux de courses : ",
+                "No race data source is available yet.": "Aucune source de données de course n’est encore disponible.",
+                "Upcoming races": "Courses à venir",
+                "Official UCI race dates across disciplines are shown here; start lists appear when published by a connected feed.": "Les dates officielles des courses UCI, toutes disciplines confondues, sont affichées ici ; les listes de départ apparaissent lorsqu’un flux connecté les publie.",
+                "{count} upcoming": "{count} à venir",
+                "No race schedule available": "Aucun calendrier de courses disponible",
+                "The built-in UCI multi-discipline calendar or a connected feed will provide race dates here.": "Le calendrier UCI multidisciplinaire intégré ou un flux connecté fournira ici les dates des courses.",
+                "Major victories": "Grandes victoires",
+                "Finished race wins by riders you have pinned, based on the configured results feed.": "Victoires en courses terminées des coureurs épinglés, selon le flux de résultats configuré.",
+                "Your pinned riders": "Vos coureurs épinglés",
+                "Race wins this season": "Victoires cette saison",
+                "Race": "Course",
+                "Date": "Date",
+                "Winner": "Vainqueur",
+                "Team": "Équipe",
+                "No pinned-rider victories in this feed": "Aucune victoire de coureur épinglé dans ce flux",
+                "Pin riders; race results appear when included in a connected feed.": "Épinglez des coureurs ; les résultats apparaissent lorsqu’un flux connecté les fournit.",
+                "Rider standings": "Classement des coureurs",
+                "Season wins and UCI points from your race data source. Unknown values stay blank, not guessed.": "Victoires de la saison et points UCI provenant de votre source. Les valeurs inconnues restent vides.",
+                "Pro rider leaderboard": "Classement des coureurs professionnels",
+                "Rider rankings from {source}": "Classement des coureurs provenant de {source}",
+                "Wins derived from finished race results; UCI points need an explicit standings feed": "Victoires calculées depuis les résultats ; les points UCI nécessitent un flux de classement",
+                "Rank": "Rang",
+                "Season wins": "Victoires cette saison",
+                "Total wins": "Victoires au total",
+                "UCI points": "Points UCI",
+                "Search rider standings": "Rechercher dans le classement",
+                "No rider standings available": "Aucun classement de coureurs disponible",
+                "Configure a feed with a rider_standings array or race results.": "Configurez un flux contenant rider_standings ou des résultats de courses.",
+                "Team standings": "Classement des équipes",
+                "See current UCI road team registrations across WorldTour, ProTeam, and Continental tiers. UCI points are shown where the UCI publishes a team ranking.": "Consultez les équipes de route actuellement enregistrées auprès de l’UCI dans les catégories WorldTour, ProTeam et Continental. Les points UCI sont affichés lorsque l’UCI publie un classement des équipes.",
+                "UCI teams": "Équipes UCI",
+                "Search team or country…": "Rechercher une équipe ou un pays…",
+                "Search team or country code (e.g. AUS)…": "Rechercher une équipe ou un code pays (ex. AUS)…",
+                "Search teams or country": "Rechercher une équipe ou un pays",
+                "Gender": "Genre",
+                "Men": "Hommes",
+                "Women": "Femmes",
+                "Filter by team category": "Filtrer par catégorie d’équipe",
+                "All categories": "Toutes les catégories",
+                "WorldTour": "WorldTour",
+                "ProTeam": "ProTeam",
+                "Continental": "Continental",
+                "Other / unknown": "Autre / inconnue",
+                "Category": "Catégorie",
+                "Team entries and available rankings from {source}": "Équipes et classements disponibles provenant de {source}",
+                "No UCI teams available": "Aucune équipe UCI disponible",
+                "The current UCI road team directory will appear here when the source is available.": "Le répertoire actuel des équipes UCI de route apparaîtra lorsque la source sera disponible.",
+                "Wins derived from finished race results; UCI team points and categories need a team feed": "Victoires calculées depuis les résultats ; les points UCI et catégories nécessitent un flux équipes",
+                "No team standings available": "Aucun classement des équipes disponible",
+                "UCI country code: {country}": "Code pays UCI : {country}",
+                "Connect a community source that publishes team rankings and categories.": "Connectez une source communautaire publiant les classements et catégories des équipes.",
+                "Settings": "Paramètres",
+                "Manage your account, race data, and optional email alerts.": "Gérez votre compte, les données de course et les alertes facultatives par e-mail.",
+                "Signed in as ": "Connecté en tant que ",
+                ". Passwords are stored as salted hashes.": ". Les mots de passe sont stockés sous forme de hachages salés.",
+                "Current password": "Mot de passe actuel",
+                "New password (10–128 characters)": "Nouveau mot de passe (10–128 caractères)",
+                "Change password": "Modifier le mot de passe",
+                "Sign out": "Se déconnecter",
+                "Email alerts": "Alertes e-mail",
+                "Checking SMTP setup… Crash and attack alerts are sent only when the race feed reports them.": "Vérification SMTP… Les alertes de chute et d’attaque sont envoyées uniquement si le flux les signale.",
+                "Email for notifications": "Adresse e-mail de notification",
+                "Crash reports": "Signalements de chute",
+                "Major attacks": "Attaques importantes",
+                "Pinned-rider wins": "Victoires des coureurs épinglés",
+                "Save alert settings": "Enregistrer les paramètres d’alerte",
+                "Send test email": "Envoyer un e-mail de test",
+                "Data and updates": "Données et actualisations",
+                "Checking race data source…": "Vérification de la source des données de course…",
+                "Collecting the latest cycling reports…": "Récupération des dernières actualités cyclistes…",
+                "0 saved": "0 enregistré",
+                "0 upcoming": "0 à venir",
+                "{count} races": "{count} courses",
+                "Unpin": "Désépingler",
+                "Unknown": "Inconnu",
+                "Refresh race data": "Actualiser les données de course",
+                "While you are signed in and the app is open, it checks for race updates every minute. Built-in UCI calendar and team data refresh at least every five minutes when available. It cannot update while the app or computer is off. Email delivery requires the computer to be on, Flask running, an incident feed, and server SMTP settings.": "Lorsque vous êtes connecté et que l’application est ouverte, elle vérifie les mises à jour des courses chaque minute. Le calendrier UCI intégré et les données des équipes sont actualisés au moins toutes les cinq minutes si disponibles. Aucune mise à jour n’a lieu lorsque l’application ou l’ordinateur est éteint. L’envoi d’e-mails nécessite un ordinateur allumé, Flask en cours d’exécution et SMTP configuré.",
+                "Language": "Langue",
+                "Choose the language used for the app interface. Race names, rider names, and publisher reports stay in their original language.": "Choisissez la langue de l’interface. Les noms de courses, de coureurs et les articles restent dans leur langue d’origine.",
+                "App language": "Langue de l’application",
+                "Main navigation": "Navigation principale",
+                "Victories": "Victoires",
+                "Riders": "Coureurs",
+                "WorldTour riders": "Coureurs du WorldTour",
+                "All WorldTour riders": "Tous les coureurs du WorldTour",
+                "Search current official UCI WorldTour team rosters. Riders appear or disappear as their UCI registration changes.": "Recherchez dans les équipes officielles actuelles de l’UCI WorldTour. Les coureurs apparaissent ou disparaissent lorsque leur inscription UCI change.",
+                "Search current official UCI WorldTour team rosters. Riders are added or removed as their UCI registration changes.": "Recherchez dans les équipes officielles actuelles de l’UCI WorldTour. Les coureurs sont ajoutés ou retirés lorsque leur inscription UCI change.",
+                "Search WorldTour riders": "Rechercher des coureurs du WorldTour",
+                "Country": "Pays",
+                "Search the WorldTour rider directory": "Rechercher dans l’annuaire des coureurs du WorldTour",
+                "WorldTour roster · not on selected start list": "Effectif WorldTour · absent de la liste de départ sélectionnée",
+                "{source} roster · {count} riders · refreshed {time}": "Effectif {source} · {count} coureurs · actualisé à {time}",
+                "No WorldTour riders available": "Aucun coureur du WorldTour disponible",
+                "Teams": "Équipes",
+                "Intelligence": "Intelligence",
+                "Cycling Intelligence": "Intelligence cycliste",
+                "Ask about cycling reports, riders, teams, races, and imported data.": "Posez des questions sur les actualités, coureurs, équipes, courses et données importées.",
+                "Cycling intelligence": "Actualités cyclistes",
+                "Cycling news collected and organized automatically": "Actualités cyclistes recueillies et organisées automatiquement",
+                "Refresh stories": "Actualiser les articles",
+                "Loading Cyclingnews and Velo reports…": "Chargement des articles de Cyclingnews et Velo…",
+                "Filter cycling news": "Filtrer les actualités cyclistes",
+                "All": "Tout",
+                "Race news": "Actualités des courses",
+                "Results": "Résultats",
+                "Transfers": "Transferts",
+                "Crashes": "Chutes",
+                "Attacks": "Attaques",
+                "Schedule": "Calendrier",
+                "Talk to Cycling Intelligence": "Parler à l’assistant cycliste",
+                "Ask about reports, riders, teams, or your race data": "Posez des questions sur les articles, coureurs, équipes ou vos données de course",
+                "New chat": "Nouvelle discussion",
+                "No API key needed. Answers use collected Cyclingnews and Velo reports and imported race data.": "Aucune clé API nécessaire. Les réponses utilisent les articles Cyclingnews et Velo ainsi que les données de course importées.",
+                "Ask about a rider, team, race, transfer, result…": "Question sur un coureur, une équipe, une course, un transfert, un résultat…",
+                "Ask Cycling Intelligence": "Interroger l’assistant cycliste",
+                "Ask": "Envoyer",
+                "Try “What’s the latest transfer news about Roglič?” or “What do my race results say about [rider]?”": "Essayez « Quelles sont les dernières nouvelles de transfert sur Roglič ? » ou « Que disent mes résultats sur [coureur] ? »",
+                "Searching cycling reports and race data…": "Recherche dans les articles et données de course…",
+                "Rider mentions: {names}{pinned}": "Coureurs mentionnés : {names}{pinned}",
+                " · includes pinned rider": " · inclut un coureur épinglé",
+                "No stories match this topic.": "Aucun article ne correspond à ce sujet.",
+                "No cycling stories are available right now. Check the source status above and try refreshing.": "Aucun article cycliste n’est disponible. Vérifiez l’état des sources et réessayez.",
+                "Updated {time}. {sources}. Stories link to their publishers; categories are automatic topic tags, not verified incident claims.": "Actualisé à {time}. {sources}. Les articles renvoient à leurs éditeurs ; les catégories sont automatiques et ne confirment pas les incidents.",
+                "{name}: {count} stories": "{name} : {count} articles",
+                "{name}: unavailable ({message})": "{name} : indisponible ({message})",
+                "Updated {time}": "Actualisé à {time}",
+                "No live race-data feed is configured. Set RACE_DATA_URL on the Flask server.": "Aucun flux de données de course n’est configuré. Définissez RACE_DATA_URL sur le serveur Flask.",
+                "The built-in UCI source is not available. Check the server connection or configure RACE_DATA_URL.": "La source UCI intégrée est indisponible. Vérifiez la connexion du serveur ou configurez RACE_DATA_URL.",
+                "Connected to {source}.": "Connecté à {source}.",
+                "Start list not yet available": "Liste de départ non disponible",
+                "Welcome": "Bienvenue",
+                "Welcome back": "Bon retour",
+                "Create your account": "Créer votre compte",
+                "Race Atlas account": "Compte Race Atlas",
+                "Create a local account or sign in. Passwords are stored only as salted hashes on this computer.": "Créez un compte local ou connectez-vous. Les mots de passe sont stockés uniquement sous forme de hachages salés sur cet ordinateur.",
+                "Sign in": "Se connecter",
+                "Create account": "Créer un compte",
+                "Email": "E-mail",
+                "Password": "Mot de passe",
+                "Password (10–128 characters)": "Mot de passe (10–128 caractères)",
+                "No race data feed is configured. Live race schedules and standings are unavailable until a source is connected.": "Aucun flux de données de course n’est configuré. Les calendriers et classements seront disponibles après connexion d’une source.",
+                "No race schedule is connected": "Aucun calendrier de courses n’est connecté",
+                "Update failed": "Échec de l’actualisation",
+                "Alert settings saved.": "Paramètres d’alerte enregistrés.",
+                "Password changed.": "Mot de passe modifié.",
+                "Test email sent.": "E-mail de test envoyé.",
+                "Install app": "Installer l’application",
+                "Cycling news collected and organized automatically": "Actualités cyclistes recueillies et organisées automatiquement",
+                "No API key needed. Answers use collected Cyclingnews and Velo reports and imported race data.": "Aucune clé API nécessaire. Les réponses utilisent les articles Cyclingnews et Velo ainsi que les données de course importées.",
+                "Season wins and UCI points from your race data source. Unknown values stay blank, not guessed.": "Victoires de la saison et points UCI provenant de votre source. Les valeurs inconnues restent vides.",
+                "Community data is labeled by source and not independently verified.": "Les données communautaires indiquent leur source et ne sont pas vérifiées indépendamment.",
+                "Checking race data source…": "Vérification de la source des données de course…",
+                "Cycling Intelligence automatically gathers articles from Cyclingnews and Velo RSS feeds, tags topics, and matches rider names from imported race data. It needs no AI API key. News categories are automatic labels, not confirmed incident reports. The official UCI multi-discipline race calendar, WorldTour rider directory, and team rankings are built in; additional race results, start lists, standings, and incidents can be supplied by an HTTPS JSON feed at": "Cycling Intelligence recueille des articles de Cyclingnews et Velo, classe les sujets et associe les noms des coureurs aux données importées. Aucune clé IA n’est nécessaire. Les catégories sont automatiques, pas des incidents confirmés. Le calendrier officiel multidisciplinaire des courses UCI, l’annuaire des coureurs WorldTour et les classements par équipes sont intégrés ; des résultats, listes de départ, classements et incidents supplémentaires peuvent être fournis par un flux JSON HTTPS à",
+                "; its schema has": " ; son schéma comprend",
+                ", optional": ", facultatif",
+                ", and": " et",
+                "All race data is attributed to its source; the UCI calendar does not include live timing or start lists.": "Toutes les données de course indiquent leur source ; le calendrier UCI ne comprend ni chronométrage en direct ni listes de départ.",
+                "While you are signed in and the app is open, it checks for race updates every minute. Built-in UCI calendar, rider roster, and team data refresh at least every five minutes when available. It cannot update while the app or computer is off. Email delivery requires the computer to be on, Flask running, an incident feed, and server SMTP settings.": "Lorsque vous êtes connecté et que l’application est ouverte, elle vérifie les mises à jour des courses chaque minute. Le calendrier, le répertoire des coureurs et les données des équipes UCI intégrés sont actualisés au moins toutes les cinq minutes si disponibles. Aucune mise à jour n’a lieu lorsque l’application ou l’ordinateur est éteint. L’envoi d’e-mails nécessite un ordinateur allumé, Flask en cours d’exécution et SMTP configuré.",
+                "Create a local account or sign in. Passwords are stored only as salted hashes on this computer.": "Créez un compte local ou connectez-vous. Les mots de passe sont stockés uniquement sous forme de hachages salés sur cet ordinateur.",
+                "Checking SMTP setup… Crash and attack alerts are sent only when the race feed reports them.": "Vérification SMTP… Les alertes de chute et d’attaque sont envoyées uniquement si le flux les signale.",
+                "Auto-follow will select the closest live or upcoming event after the calendar loads.": "Le suivi automatique choisira la course en cours ou la prochaine après le chargement du calendrier.",
+                "Location not listed": "Lieu non indiqué",
+                "No matching riders": "Aucun coureur correspondant",
+                "Try another name or team.": "Essayez un autre nom ou une autre équipe.",
+                "No rider data available": "Aucune donnée de coureur disponible",
+                "This race has no start list or results yet.": "Cette course n’a pas encore de liste de départ ni de résultats.",
+                "Team not listed": "Équipe non indiquée",
+                "Start list": "Liste de départ",
+                "Racing": "En course",
+                "No race data feed is configured. Live race schedules and standings are unavailable until a source is connected.": "Aucun flux de données de course n’est configuré. Les calendriers et classements seront disponibles après connexion d’une source.",
+                "Cycling news could not be loaded": "Impossible de charger les actualités cyclistes",
+                "SMTP is configured. Alerts use only incidents and results from your data feed.": "SMTP est configuré. Les alertes utilisent uniquement les incidents et résultats de votre flux.",
+                "SMTP is not configured on Flask yet. Set SMTP_HOST and SMTP_FROM on the server to send email.": "SMTP n’est pas encore configuré dans Flask. Définissez SMTP_HOST et SMTP_FROM sur le serveur pour envoyer des e-mails.",
+                "{count} new race alert email(s) sent.": "{count} nouvelles alertes de course envoyées par e-mail.",
+                "Could not save the language preference.": "Impossible d’enregistrer la préférence de langue.",
+                "Could not load race data: {error}": "Impossible de charger les données de course : {error}",
+                "Could not start the app: {error}": "Impossible de démarrer l’application : {error}",
+                "Your browser could not save the language preference.": "Votre navigateur n’a pas pu enregistrer la préférence de langue.",
+                "Your browser could not save pinned riders. Check its storage settings.": "Votre navigateur n’a pas pu enregistrer les coureurs épinglés. Vérifiez le stockage.",
+                "Your browser could not save the auto-follow preference.": "Votre navigateur n’a pas pu enregistrer le suivi automatique."
+            }
+        };
+        let currentLanguage = loadLanguagePreference();
+        const staticElements = [...document.body.querySelectorAll("*")]
+            .filter((element) => element.tagName !== "SCRIPT");
+        const originalTextNodes = staticElements.flatMap((element) =>
+            [...element.childNodes]
+                .filter((node) => node.nodeType === Node.TEXT_NODE && node.nodeValue.trim())
+                .map((node) => [node, node.nodeValue])
+        );
+        const translatableAttributes = ["placeholder", "aria-label", "title"];
+        const originalAttributes = staticElements.flatMap((element) =>
+            translatableAttributes
+                .filter((attribute) => element.hasAttribute(attribute))
+                .map((attribute) => [element, attribute, element.getAttribute(attribute)])
+        );
+
+        function loadLanguagePreference() {
+            try {
+                const language = localStorage.getItem(LANGUAGE_KEY);
+                return ["en", "es", "fr"].includes(language) ? language : "en";
+            } catch (error) {
+                console.error("Could not read the language preference.", error);
+                return "en";
+            }
+        }
+
+        function translate(message, values = {}) {
+            const translated = translations[currentLanguage]?.[message] || message;
+            return translated.replace(/\{(\w+)\}/g, (match, key) =>
+                Object.hasOwn(values, key) ? String(values[key]) : match
+            );
+        }
+
+        function applyLanguage() {
+            document.documentElement.lang = currentLanguage;
+            document.title = translate("Race Atlas — Cycling leaderboard");
+            originalTextNodes.forEach(([node, original]) => {
+                const leading = original.match(/^\s*/)[0];
+                const trailing = original.match(/\s*$/)[0];
+                node.nodeValue = `${leading}${translate(original.trim())}${trailing}`;
+            });
+            originalAttributes.forEach(([element, attribute, original]) => {
+                element.setAttribute(attribute, translate(original));
+            });
+            document.querySelector("#language-select").value = currentLanguage;
+        }
+        applyLanguage();
+
+        function loadFavorites() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]");
+                return new Set(Array.isArray(saved) ? saved.filter((id) => typeof id === "string") : []);
+            } catch (error) {
+                console.error("Could not read pinned riders from local storage.", error);
+                return new Set();
+            }
+        }
+
+        function saveFavorites() {
+            try {
+                localStorage.setItem(FAVORITES_KEY, JSON.stringify([...favorites]));
+                void savePushSubscription().catch((error) => {
+                    console.error("Could not sync pinned riders to push settings.", error);
+                });
+            } catch (error) {
+                console.error("Could not save pinned riders to local storage.", error);
+                showNotice("Your browser could not save pinned riders. Check its storage settings.", true);
+            }
+        }
+
+        function loadAutoFollowPreference() {
+            try {
+                return localStorage.getItem("peloton-auto-follow-event") !== "false";
+            } catch (error) {
+                console.error("Could not read the auto-follow preference.", error);
+                return true;
+            }
+        }
+
+        function saveAutoFollowPreference() {
+            try {
+                localStorage.setItem("peloton-auto-follow-event", String(autoFollowEvent));
+            } catch (error) {
+                console.error("Could not save the auto-follow preference.", error);
+                showNotice("Your browser could not save the auto-follow preference.", true);
+            }
+        }
+
+        function reminderIsEnabled() {
+            try {
+                return localStorage.getItem(REMINDER_ENABLED_KEY) === "true";
+            } catch (error) {
+                console.error("Could not read the reminder preference.", error);
+                return false;
+            }
+        }
+
+        let remindersEnabled = reminderIsEnabled();
+        let pushConfiguration = null;
+        let pushSubscription = null;
+
+        function renderReminderSettings(message = "") {
+            const supported = "Notification" in window;
+            const granted = supported && Notification.permission === "granted";
+            document.querySelector("#enable-reminders").hidden = !supported || (remindersEnabled && granted);
+            document.querySelector("#disable-reminders").hidden = !remindersEnabled;
+            document.querySelector("#reminder-status").textContent = message || (
+                !supported
+                    ? translate("Browser notifications are not supported here.")
+                    : Notification.permission === "denied"
+                        ? translate("Notifications are blocked in browser settings.")
+                        : remindersEnabled && granted
+                            ? translate("Reminders are enabled while the app is open.")
+                            : translate("Notifications are off.")
+            );
+        }
+
+        function localDateKey(dateValue = new Date()) {
+            const year = dateValue.getFullYear();
+            const month = String(dateValue.getMonth() + 1).padStart(2, "0");
+            const day = String(dateValue.getDate()).padStart(2, "0");
+            return `${year}-${month}-${day}`;
+        }
+
+        async function notifyRaceEvents() {
+            if (!remindersEnabled || !("Notification" in window) || Notification.permission !== "granted") return;
+            const today = localDateKey();
+            const events = [];
+            races.forEach((race) => {
+                if (race.status === "upcoming" && race.date === today) {
+                    events.push({
+                        id: `race:${race.id}:${today}`,
+                        title: translate("Race day: {name}", { name: race.name }),
+                        body: translate("{name} is scheduled for today.", { name: race.name })
+                    });
+                }
+                if (race.status === "finished" && race.date === today) {
+                    race.riders.forEach((rider) => {
+                        if (favorites.has(rider.id) && isRaceWinner(rider)) {
+                            events.push({
+                                id: `win:${race.id}:${rider.id}:${today}`,
+                                title: translate("Pinned rider win"),
+                                body: translate("{rider} won {race}.", { rider: rider.name, race: race.name })
+                            });
+                        }
+                    });
+                }
+            });
+            if (!events.length) return;
+
+            let sent = [];
+            try {
+                sent = JSON.parse(localStorage.getItem(REMINDER_HISTORY_KEY) || "[]");
+                if (!Array.isArray(sent)) sent = [];
+            } catch (error) {
+                console.error("Could not read reminder history.", error);
+            }
+            const registration = "serviceWorker" in navigator ? await navigator.serviceWorker.ready : null;
+            for (const reminder of events.slice(0, 5)) {
+                if (sent.includes(reminder.id)) continue;
+                const options = {
+                    body: reminder.body,
+                    icon: "/static/icon.svg",
+                    tag: reminder.id,
+                    data: { url: "/" }
+                };
+                if (registration) await registration.showNotification(reminder.title, options);
+                else new Notification(reminder.title, options);
+                sent.push(reminder.id);
+            }
+            try {
+                localStorage.setItem(REMINDER_HISTORY_KEY, JSON.stringify(sent.slice(-100)));
+            } catch (error) {
+                console.error("Could not save reminder history.", error);
+            }
+        }
+
+        function closestRace(raceList) {
+            const byDate = (left, right) => left.date.localeCompare(right.date);
+            const live = raceList.filter((race) => race.status === "live").sort(byDate);
+            if (live.length) return live[0];
+
+            const now = new Date();
+            const today = [
+                now.getFullYear(),
+                String(now.getMonth() + 1).padStart(2, "0"),
+                String(now.getDate()).padStart(2, "0")
+            ].join("-");
+            const upcoming = raceList
+                .filter((race) => race.status === "upcoming" && race.date >= today)
+                .sort(byDate);
+            if (upcoming.length) return upcoming[0];
+
+            const datedFuture = raceList.filter((race) => race.date >= today).sort(byDate);
+            if (datedFuture.length) return datedFuture[0];
+
+            return raceList
+                .filter((race) => race.status === "finished")
+                .sort((left, right) => right.date.localeCompare(left.date))[0] || null;
+        }
+
+        const raceDisciplines = new Map([
+            ["ROA", "Road"],
+            ["MTB", "Mountain Bike"],
+            ["BMX", "BMX"],
+            ["CRO", "Cyclo-cross"],
+            ["TRI", "Trials"],
+            ["IND", "Indoor Cycling"],
+            ["PAR", "Para-cycling"]
+        ]);
+
+        function raceDisciplineCode(race) {
+            const value = (race.discipline || "").trim();
+            if (raceDisciplines.has(value.toUpperCase())) return value.toUpperCase();
+            for (const [code, label] of raceDisciplines) {
+                if (label.toLocaleLowerCase() === value.toLocaleLowerCase()) return code;
+            }
+            return "other";
+        }
+
+        function raceDisciplineLabel(race) {
+            const code = raceDisciplineCode(race);
+            return code === "other"
+                ? race.discipline || race.category || translate("Other / unspecified")
+                : translate(raceDisciplines.get(code));
+        }
+
+        function getDisciplineRaces() {
+            const selectedDiscipline = raceDisciplineFilter.value;
+            const today = localDateKey();
+            return races.filter((race) =>
+                (selectedDiscipline === "all" || raceDisciplineCode(race) === selectedDiscipline)
+                && (race.status === "live" || race.date >= today)
+            );
+        }
+
+        function getFilteredRaces() {
+            const disciplineRaces = getDisciplineRaces();
+            const query = raceSearchInput.value.trim().toLocaleLowerCase();
+            return disciplineRaces.filter((race) => {
+                const searchable = `${race.name} ${race.location || ""} ${race.country || ""} ${raceDisciplineLabel(race)}`
+                    .toLocaleLowerCase();
+                return !query || searchable.includes(query);
+            });
+        }
+
+        function renderAutoFollowControl() {
+            const disciplineRaces = getDisciplineRaces();
+            autoFollowButton.setAttribute("aria-pressed", String(autoFollowEvent));
+            autoFollowButton.textContent = translate("Auto-follow: {state}", {
+                state: translate(autoFollowEvent ? "On" : "Off")
+            });
+            document.querySelector("#event-follow-status").textContent = autoFollowEvent
+                ? disciplineRaces.length
+                    ? translate("Following the closest event in {discipline} · schedule refreshes every minute", {
+                        discipline: raceDisciplineFilter.value === "all"
+                            ? translate("All disciplines")
+                            : raceDisciplineFilter.selectedOptions[0].textContent
+                    })
+                    : races.length
+                        ? translate("No races are listed for this discipline")
+                        : translate("Auto-follow is ready; connect a race schedule feed to select an event")
+                : translate("Manual event selected · turn auto-follow on to track the closest event");
+        }
+
+        function showNotice(message, isError = false, values = {}) {
+            noticeMessage = message;
+            noticeIsError = isError;
+            noticeValues = values;
+            notice.textContent = translate(message, values);
+            notice.classList.toggle("error", isError);
+            notice.hidden = !message;
+        }
+
+        function renderFeedSource(sourceInfo) {
+            const feedNote = document.querySelector("#feed-note");
+            feedNote.replaceChildren();
+            if (!sourceInfo) {
+                feedNote.textContent = translate("No race data source is available yet.");
+                return;
+            }
+            const label = document.createElement("strong");
+            label.textContent = sourceInfo.name;
+            const trust = document.createElement("div");
+            trust.textContent = sourceInfo.trust;
+            const link = document.createElement("a");
+            link.href = sourceInfo.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = translate("Open source");
+            feedNote.append(translate("Race feed: "), label, trust, link);
+            if (lastRacesLoadedAt) {
+                const checked = document.createElement("div");
+                checked.textContent = translate("Checked {time}", {
+                    time: new Intl.DateTimeFormat(currentLanguage, { dateStyle: "medium", timeStyle: "short" })
+                        .format(new Date(lastRacesLoadedAt))
+                });
+                feedNote.append(checked);
+            }
+            if (sourceInfo.warning) {
+                const warning = document.createElement("div");
+                warning.setAttribute("role", "status");
+                warning.textContent = sourceInfo.warning;
+                feedNote.append(warning);
+            }
+        }
+
+        function renderRaceDataStatus() {
+            if (lastRacesLoadedAt) {
+                const updateTime = new Intl.DateTimeFormat(currentLanguage, { dateStyle: "short", timeStyle: "short" })
+                    .format(new Date(lastRacesLoadedAt));
+                document.querySelector("#last-updated").textContent = translate("Updated {time}", { time: updateTime });
+            } else if (raceLoadError) {
+                document.querySelector("#last-updated").textContent = translate("Update failed");
+            }
+            document.querySelector("#data-settings-note").textContent = raceLoadError
+                || (raceDataLive
+                    ? translate("Connected to {source}.", {
+                        source: raceDataSource
+                    })
+                    : translate("Official UCI schedules and registrations are available; live timing and results need a connected feed."));
+            renderFeedSource(raceSourceInfo);
+        }
+
+        function renderIntelligenceStatus() {
+            if (intelligenceLoadError) {
+                intelligenceStatus.textContent = `${translate("Cycling news could not be loaded")}: ${intelligenceLoadError}`;
+                return;
+            }
+            if (!intelligenceUpdatedAt) return;
+            const sourceNotes = intelligenceSources.map((source) => source.ok
+                ? translate("{name}: {count} stories", { name: source.name, count: source.article_count })
+                : translate("{name}: unavailable ({message})", { name: source.name, message: source.message })
+            );
+            const updateTime = new Intl.DateTimeFormat(currentLanguage, { timeStyle: "short" })
+                .format(new Date(intelligenceUpdatedAt));
+            intelligenceStatus.textContent = translate(
+                "Updated {time}. {sources}. Stories link to their publishers; categories are automatic topic tags, not verified incident claims.",
+                { time: updateTime, sources: sourceNotes.join(" · ") }
+            );
+        }
+
+        function escapeRegex(value) {
+            return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        }
+
+        function findMentionedRiders(article) {
+            const riders = new Map();
+            races.forEach((race) => race.riders.forEach((rider) => riders.set(rider.id, rider)));
+            riderStandings.forEach((rider) => riders.set(rider.id, rider));
+            riderRoster.forEach((rider) => riders.set(rider.id, rider));
+            const content = `${article.title} ${article.summary}`.normalize("NFC");
+            return [...riders.values()]
+                .filter((rider) => rider.name && rider.name.length > 3)
+                .filter((rider) => {
+                    const namePattern = escapeRegex(rider.name).replace(/\s+/g, "\\s+");
+                    return new RegExp(`(^|[^\\p{L}\\p{N}])${namePattern}(?![\\p{L}\\p{N}])`, "iu")
+                        .test(content);
+                })
+                .map((rider) => rider.name);
+        }
+
+        function renderIntelligence() {
+            const visible = intelligenceArticles.filter((article) =>
+                intelligenceCategory === "all" || article.category === intelligenceCategory
+            );
+            intelligenceList.replaceChildren();
+            visible.forEach((article) => {
+                const card = document.createElement("article");
+                card.className = "intel-card";
+                const meta = document.createElement("div");
+                meta.className = "intel-card-meta";
+                const category = document.createElement("span");
+                category.className = "intel-category";
+                const categoryLabels = {
+                    "race news": "Race news",
+                    results: "Results",
+                    transfers: "Transfers",
+                    crashes: "Crashes",
+                    attacks: "Attacks",
+                    schedule: "Schedule"
+                };
+                category.textContent = translate(categoryLabels[article.category] || article.category);
+                const source = document.createElement("span");
+                source.textContent = article.source;
+                const published = document.createElement("time");
+                if (article.published_at) {
+                    published.dateTime = article.published_at;
+                    published.textContent = new Intl.DateTimeFormat(currentLanguage, {
+                        dateStyle: "medium",
+                        timeStyle: "short"
+                    }).format(new Date(article.published_at));
+                }
+                meta.append(category, source);
+                if (published.textContent) meta.append(published);
+                const title = document.createElement("a");
+                title.className = "intel-title";
+                title.href = article.url;
+                title.target = "_blank";
+                title.rel = "noopener noreferrer";
+                title.textContent = article.title;
+                card.append(meta, title);
+                const mentions = findMentionedRiders(article);
+                if (mentions.length) {
+                    const match = document.createElement("div");
+                    match.className = "intel-match";
+                    const pinnedMention = mentions.some((name) =>
+                        [...races.flatMap((race) => race.riders), ...riderStandings, ...riderRoster]
+                            .some((rider) => rider.name === name && favorites.has(rider.id))
+                    ) ? translate(" · includes pinned rider") : "";
+                    match.textContent = translate("Rider mentions: {names}{pinned}", {
+                        names: mentions.join(", "),
+                        pinned: pinnedMention
+                    });
+                    card.append(match);
+                }
+                intelligenceList.append(card);
+            });
+            const empty = document.querySelector("#intelligence-empty");
+            empty.hidden = visible.length > 0;
+            empty.textContent = intelligenceArticles.length
+                ? translate("No stories match this topic.")
+                : translate("No cycling stories are available right now. Check the source status above and try refreshing.");
+        }
+
+        async function loadIntelligence(forceRefresh = false) {
+            if (intelligenceLoading) return;
+            intelligenceLoading = true;
+            const button = document.querySelector("#refresh-intelligence");
+            if (button) button.disabled = true;
+            intelligenceStatus.textContent = translate("Collecting the latest cycling reports…");
+            try {
+                const response = await fetch(`/api/intelligence${forceRefresh ? "?refresh=1" : ""}`, {
+                    cache: "no-store",
+                    headers: { Accept: "application/json" }
+                });
+                const payload = await response.json();
+                if (!response.ok) throw new Error(payload.error || `News request failed (${response.status}).`);
+                if (!Array.isArray(payload.articles) || !Array.isArray(payload.sources)) {
+                    throw new Error("The intelligence service returned an invalid response.");
+                }
+                intelligenceArticles = payload.articles;
+                intelligenceSources = payload.sources;
+                intelligenceUpdatedAt = payload.updated_at || new Date().toISOString();
+                intelligenceLoadError = "";
+                renderIntelligenceStatus();
+                lastIntelligenceLoadedAt = Date.now();
+                renderIntelligence();
+            } catch (error) {
+                console.error("Could not load cycling intelligence.", error);
+                intelligenceLoadError = error.message;
+                renderIntelligenceStatus();
+            } finally {
+                intelligenceLoading = false;
+                if (button) button.disabled = false;
+            }
+        }
+
+        function renderIntelligenceChat() {
+            intelligenceChatMessages.replaceChildren();
+            if (!intelligenceChatHistory.length) {
+                const empty = document.createElement("div");
+                empty.className = "intel-chat-empty";
+                empty.textContent = translate("Try “What’s the latest transfer news about Roglič?” or “What do my race results say about [rider]?”");
+                intelligenceChatMessages.append(empty);
+            } else {
+                intelligenceChatHistory.forEach((message) => {
+                    const bubble = document.createElement("div");
+                    bubble.className = `intel-chat-bubble ${message.role}${message.error ? " error" : ""}`;
+                    bubble.textContent = message.pending
+                        ? translate("Searching cycling reports and race data…")
+                        : message.content;
+                    if (message.role === "assistant" && Array.isArray(message.sources) && message.sources.length) {
+                        const links = document.createElement("div");
+                        links.className = "intel-chat-sources";
+                        message.sources.forEach((source) => {
+                            const link = document.createElement("a");
+                            link.className = "intel-chat-source";
+                            link.href = source.url;
+                            link.target = "_blank";
+                            link.rel = "noopener noreferrer";
+                            link.textContent = `${source.source}: ${source.title}`;
+                            links.append(link);
+                        });
+                        bubble.append(links);
+                    }
+                    intelligenceChatMessages.append(bubble);
+                });
+            }
+            intelligenceChatMessages.scrollTop = intelligenceChatMessages.scrollHeight;
+            intelligenceChatQuestion.disabled = intelligenceChatBusy;
+            intelligenceChatSubmit.disabled = intelligenceChatBusy;
+        }
+
+        async function sendIntelligenceQuestion(question) {
+            if (!question || intelligenceChatBusy) return;
+            const userMessage = { role: "user", content: question };
+            const pending = { role: "assistant", content: translate("Searching cycling reports and race data…"), pending: true };
+            intelligenceChatHistory.push(userMessage, pending);
+            if (intelligenceChatHistory.length > 12) {
+                intelligenceChatHistory = intelligenceChatHistory.slice(-12);
+            }
+            intelligenceChatBusy = true;
+            renderIntelligenceChat();
+            try {
+                const { response, payload } = await apiRequest("/api/intelligence/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", Accept: "application/json" },
+                    body: JSON.stringify({
+                        question,
+                        messages: intelligenceChatHistory.filter((message) => message !== pending),
+                        pinned_rider_ids: [...favorites]
+                    })
+                });
+                if (!response.ok) throw new Error(payload.error || `Assistant request failed (${response.status}).`);
+                if (typeof payload.answer !== "string" || !Array.isArray(payload.sources)) {
+                    throw new Error("The intelligence service returned an invalid answer.");
+                }
+                pending.content = payload.answer;
+                pending.pending = false;
+                pending.sources = payload.sources;
+            } catch (error) {
+                console.error("Could not answer the cycling intelligence question.", error);
+                pending.content = error.message;
+                pending.pending = false;
+                pending.error = true;
+            } finally {
+                intelligenceChatBusy = false;
+                renderIntelligenceChat();
+                intelligenceChatQuestion.focus();
+            }
+        }
+
+        function formatDate(dateString) {
+            const date = new Date(`${dateString}T12:00:00`);
+            return new Intl.DateTimeFormat(currentLanguage, { month: "short", day: "numeric", year: "numeric" }).format(date);
+        }
+
+        function racePhase(race) {
+            if (race.status === "live") return translate("In progress");
+            if (race.status === "upcoming" && race.date < localDateKey()) return translate("Date passed");
+            if (race.status === "upcoming") return translate("Upcoming");
+            return translate("Finished");
+        }
+
+        function raceCountdown(dateString) {
+            const [year, month, day] = dateString.split("-").map(Number);
+            const raceDay = new Date(year, month - 1, day);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const daysAway = Math.round((raceDay - today) / 86400000);
+            if (daysAway < 0) return translate("Date passed");
+            if (daysAway === 0) return translate("Today");
+            if (daysAway === 1) return translate("Tomorrow");
+            return translate("{count} days away", { count: daysAway });
+        }
+
+        function renderRaces(scrollToSelected = false) {
+            const visibleRaces = getFilteredRaces();
+            raceList.replaceChildren();
+            renderAutoFollowControl();
+            document.querySelector("#race-count").textContent = translate("{count} races", { count: visibleRaces.length });
+            const empty = document.querySelector("#race-list-empty");
+            empty.hidden = visibleRaces.length > 0;
+            if (!visibleRaces.length) {
+                empty.replaceChildren();
+                const heading = document.createElement("strong");
+                const hasSearch = Boolean(raceSearchInput.value.trim());
+                heading.textContent = translate(hasSearch
+                    ? "No races match this search"
+                    : "No races are listed for this discipline");
+                empty.append(heading, translate(hasSearch
+                    ? "Try a different race name, location, or country."
+                    : "Choose another discipline or check again after the calendar updates."));
+            }
+            let selectedCard = null;
+            visibleRaces.forEach((race) => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "race-card";
+                button.setAttribute("aria-pressed", String(race.id === selectedRaceId));
+                const date = document.createElement("div");
+                date.className = "race-date";
+                date.textContent = formatDate(race.date);
+                const countdown = document.createElement("div");
+                countdown.className = "race-countdown";
+                countdown.textContent = race.status === "upcoming" ? raceCountdown(race.date) : "";
+                const name = document.createElement("div");
+                name.className = "race-name";
+                name.textContent = race.name;
+                const phase = document.createElement("div");
+                phase.className = `race-phase ${race.status === "upcoming" ? "upcoming" : race.status === "finished" ? "finished" : ""}`;
+                phase.textContent = `${raceDisciplineLabel(race)} · ${racePhase(race)}`;
+                button.append(date, countdown, name, phase);
+                if (race.id === selectedRaceId) selectedCard = button;
+                button.addEventListener("click", () => {
+                    selectedRaceId = race.id;
+                    autoFollowEvent = false;
+                    saveAutoFollowPreference();
+                    renderAutoFollowControl();
+                    searchInput.value = "";
+                    renderRaces(true);
+                    renderLeaderboard();
+                    showPage("race");
+                });
+                raceList.append(button);
+            });
+            if (scrollToSelected && selectedCard) {
+                raceList.scrollLeft += selectedCard.getBoundingClientRect().left
+                    - raceList.getBoundingClientRect().left;
+            }
+        }
+
+        function renderLeaderboard() {
+            const race = races.find((item) => item.id === selectedRaceId);
+            riderRows.replaceChildren();
+            const empty = document.querySelector("#riders-empty");
+            const query = searchInput.value.trim().toLocaleLowerCase();
+            if (!race && !query) {
+                document.querySelector("#race-meta").textContent = "";
+                empty.hidden = false;
+                empty.replaceChildren();
+                const heading = document.createElement("strong");
+                heading.textContent = races.length
+                    ? translate("No races are listed for this discipline")
+                    : translate("No race schedule is connected");
+                empty.append(heading, races.length
+                    ? translate("Choose another discipline or check again after the calendar updates.")
+                    : translate("Auto-follow will select the closest live or upcoming event after the calendar loads."));
+                return;
+            }
+            document.querySelector("#race-meta").textContent = race
+                ? `${formatDate(race.date)} · ${raceDisciplineLabel(race)} · ${race.location || translate("Location not listed")} · ${racePhase(race)}`
+                : translate("Search the WorldTour rider directory");
+            const candidates = new Map();
+            (race?.riders || []).forEach((rider) => {
+                candidates.set(rider.name.toLocaleLowerCase(), { ...rider, onSelectedStartList: true });
+            });
+            if (query) {
+                riderRoster.forEach((rider) => {
+                    const key = rider.name.toLocaleLowerCase();
+                    if (!candidates.has(key)) candidates.set(key, rider);
+                });
+            }
+            const visibleRiders = [...candidates.values()].filter((rider) =>
+                !query || `${rider.name} ${rider.team || ""} ${rider.country || ""}`
+                    .toLocaleLowerCase().includes(query)
+            );
+            empty.hidden = visibleRiders.length !== 0;
+            if (!visibleRiders.length) {
+                empty.replaceChildren();
+                const heading = document.createElement("strong");
+                heading.textContent = translate(query ? "No matching riders" : "No rider data available");
+                empty.append(heading, translate(query
+                    ? "Try another name or team."
+                    : "This race has no start list or results yet."));
+            }
+
+            const riderDetails = new Map([
+                ...riderRoster.map((item) => [item.id, item]),
+                ...riderStandings.map((item) => [item.id, item])
+            ]);
+            const riderDetailsByName = new Map(
+                [...riderRoster, ...riderStandings].map((item) => [item.name.toLocaleLowerCase(), item])
+            );
+            visibleRiders.forEach((rider) => {
+                const row = document.createElement("tr");
+                const position = document.createElement("td");
+                position.className = "position";
+                position.textContent = rider.position == null ? "—" : rider.position;
+                const identity = document.createElement("td");
+                const name = document.createElement("span");
+                name.className = "rider-name";
+                name.textContent = rider.name;
+                const team = document.createElement("span");
+                team.className = "rider-team";
+                team.textContent = rider.team || translate("Team not listed");
+                identity.append(name, team);
+                const supplemental = riderDetails.get(rider.id)
+                    || riderDetailsByName.get(rider.name.toLocaleLowerCase())
+                    || {};
+                const specialty = document.createElement("td");
+                specialty.textContent = riderSpecialty(rider) || riderSpecialty(supplemental) || translate("Not listed");
+                const statusCell = document.createElement("td");
+                const status = document.createElement("span");
+                status.className = `status ${(rider.status || "").toLowerCase().replace(/[^a-z]+/g, "-")}`;
+                status.textContent = rider.status || translate(
+                    rider.onSelectedStartList
+                        ? race.status === "upcoming" ? "Start list" : race.status === "finished" ? "Finished" : "Racing"
+                        : "WorldTour roster · not on selected start list"
+                );
+                statusCell.append(status);
+                const points = document.createElement("td");
+                points.textContent = rider.points == null ? "—" : rider.points;
+                const pinCell = document.createElement("td");
+                const pin = document.createElement("button");
+                pin.type = "button";
+                pin.className = "pin-button";
+                pin.textContent = favorites.has(rider.id) ? "★" : "☆";
+                pin.setAttribute("aria-pressed", String(favorites.has(rider.id)));
+                pin.setAttribute("aria-label", `${translate(favorites.has(rider.id) ? "Unpin" : "Pin")} ${rider.name}`);
+                pin.title = pin.getAttribute("aria-label");
+                pin.addEventListener("click", () => toggleFavorite(rider));
+                pinCell.append(pin);
+                row.append(position, identity, specialty, statusCell, points, pinCell);
+                riderRows.append(row);
+            });
+        }
+
+        function toggleFavorite(rider) {
+            if (favorites.has(rider.id)) favorites.delete(rider.id);
+            else favorites.add(rider.id);
+            saveFavorites();
+            renderLeaderboard();
+            renderFavorites();
+            renderIntelligence();
+            void loadPinnedRiderVictories();
+        }
+
+        function renderFavorites() {
+            renderUpcoming();
+            renderVictories();
+            renderRiderStandings();
+            renderTeamStandings();
+            favoritesList.replaceChildren();
+            document.querySelector("#favorite-count").textContent = translate("{count} saved", { count: favorites.size });
+            const pinnedRiders = new Map();
+            races.forEach((race) => race.riders.forEach((rider) => {
+                if (favorites.has(rider.id)) pinnedRiders.set(rider.id, { rider, race });
+            }));
+            riderRoster.forEach((rider) => {
+                if (favorites.has(rider.id) && !pinnedRiders.has(rider.id)) {
+                    pinnedRiders.set(rider.id, { rider, race: null });
+                }
+            });
+            if (!pinnedRiders.size) {
+                const empty = document.createElement("div");
+                empty.className = "empty";
+                empty.textContent = translate("Pin a rider from any race to keep them here.");
+                favoritesList.append(empty);
+                return;
+            }
+            pinnedRiders.forEach(({ rider, race }) => {
+                const row = document.createElement("div");
+                row.className = "favorite-row";
+                const details = document.createElement("div");
+                const name = document.createElement("div");
+                name.className = "favorite-name";
+                name.textContent = rider.name;
+                const meta = document.createElement("div");
+                meta.className = "favorite-detail";
+                meta.textContent = race
+                    ? `${race.name} · ${rider.status || racePhase(race)}`
+                    : rider.team;
+                details.append(name, meta);
+                const place = document.createElement("div");
+                place.className = "favorite-place";
+                place.textContent = race && rider.position != null ? `#${rider.position}` : "—";
+                row.append(details, place);
+                favoritesList.append(row);
+            });
+        }
+
+        function appendCell(row, value) {
+            const cell = document.createElement("td");
+            cell.textContent = value == null || value === "" ? "—" : String(value);
+            row.append(cell);
+            return cell;
+        }
+
+        function renderUpcoming() {
+            const container = document.querySelector("#upcoming-list");
+            container.replaceChildren();
+            const upcoming = races.filter((race) => race.status === "upcoming");
+            document.querySelector("#upcoming-count").textContent = translate("{count} upcoming", { count: upcoming.length });
+            document.querySelector("#upcoming-empty").hidden = upcoming.length > 0;
+            upcoming.forEach((race) => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "race-card";
+                const date = document.createElement("div");
+                date.className = "race-date";
+                date.textContent = formatDate(race.date);
+                const name = document.createElement("div");
+                name.className = "race-name";
+                name.textContent = race.name;
+                const phase = document.createElement("div");
+                phase.className = "race-phase upcoming";
+                phase.textContent = race.location || translate("Start list not yet available");
+                button.append(date, name, phase);
+                button.addEventListener("click", () => {
+                    selectedRaceId = race.id;
+                    autoFollowEvent = false;
+                    saveAutoFollowPreference();
+                    renderAutoFollowControl();
+                    searchInput.value = "";
+                    renderRaces();
+                    renderLeaderboard();
+                    showPage("race");
+                });
+                container.append(button);
+            });
+        }
+
+        function renderVictories() {
+            const body = document.querySelector("#victory-rows");
+            body.replaceChildren();
+
+            const pinnedRiders = new Map();
+            races.forEach((race) => race.riders.forEach((rider) => {
+                if (favorites.has(rider.id)) pinnedRiders.set(rider.id, rider);
+            }));
+            riderStandings.forEach((rider) => {
+                if (favorites.has(rider.id) && !pinnedRiders.has(rider.id)) pinnedRiders.set(rider.id, rider);
+            });
+            riderRoster.forEach((rider) => {
+                if (favorites.has(rider.id) && !pinnedRiders.has(rider.id)) pinnedRiders.set(rider.id, rider);
+            });
+            pcsRiderProfiles.forEach((rider) => {
+                if (favorites.has(rider.id) && !pinnedRiders.has(rider.id)) pinnedRiders.set(rider.id, rider);
+            });
+
+            const filter = document.querySelector("#victory-rider-filter");
+            const availableIds = [...pinnedRiders.keys()];
+            if (selectedVictoryRiderId !== "all" && !availableIds.includes(selectedVictoryRiderId)) {
+                selectedVictoryRiderId = "all";
+            }
+            filter.replaceChildren();
+            const allOption = document.createElement("option");
+            allOption.value = "all";
+            allOption.textContent = translate("All pinned riders");
+            filter.append(allOption);
+            [...pinnedRiders.values()].sort((left, right) => left.name.localeCompare(right.name)).forEach((rider) => {
+                const option = document.createElement("option");
+                option.value = rider.id;
+                option.textContent = rider.name;
+                filter.append(option);
+            });
+            filter.value = selectedVictoryRiderId;
+
+            const victories = [];
+            const victoryKeys = new Set();
+            const addVictory = (race, rider, sourceUrl = "") => {
+                const key = `${rider.id}|${race.date}|${race.name.toLocaleLowerCase()}`;
+                if (victoryKeys.has(key)) return;
+                victoryKeys.add(key);
+                victories.push({ race, rider, sourceUrl });
+            };
+            races.forEach((race) => {
+                if (race.status !== "finished") return;
+                race.riders.forEach((rider) => {
+                    if (
+                        isRaceWinner(rider)
+                        && favorites.has(rider.id)
+                        && (selectedVictoryRiderId === "all" || rider.id === selectedVictoryRiderId)
+                    ) addVictory(race, rider);
+                });
+            });
+            pcsRiderVictories.forEach((result) => {
+                if (
+                    favorites.has(result.rider_id)
+                    && (selectedVictoryRiderId === "all" || result.rider_id === selectedVictoryRiderId)
+                ) {
+                    addVictory(
+                        { id: result.id, name: result.race, date: result.date, status: "finished" },
+                        {
+                            id: result.rider_id,
+                            name: result.rider_name,
+                            team: result.team,
+                            victory_type: result.victory_type
+                        },
+                        result.source_url
+                    );
+                }
+            });
+            victories.sort((left, right) => right.race.date.localeCompare(left.race.date));
+            const sourceNote = document.querySelector("#victories-source-note");
+            const sourceNotes = [
+                pcsRiderVictorySourceInfo?.trust,
+                pcsRiderVictorySourceInfo?.warning,
+                pcsRiderVictorySourceInfo?.profile_warning
+            ].filter(Boolean);
+            sourceNote.textContent = sourceNotes.join(" ");
+            sourceNote.hidden = !pinnedRiders.size || !sourceNotes.length;
+            document.querySelector("#victories-empty").hidden = victories.length > 0;
+            document.querySelector("#victories-count").textContent = victories.length
+                ? translate("{count} victories", { count: victories.length })
+                : translate("All available race results");
+            if (!victories.length) {
+                const empty = document.querySelector("#victories-empty");
+                empty.replaceChildren();
+                const heading = document.createElement("strong");
+                const description = document.createElement("span");
+                if (!favorites.size) {
+                    heading.textContent = translate("Pin a rider from any race to keep them here.");
+                    description.textContent = "";
+                } else if (!pcsRiderVictories.length && pcsRiderVictorySourceInfo?.warning) {
+                    heading.textContent = translate("Pinned rider results unavailable");
+                    description.textContent = pcsRiderVictorySourceInfo.warning;
+                } else if (!races.some((race) =>
+                    race.status === "finished" && race.riders.some(isRaceWinner)
+                ) && !pcsRiderVictories.length && !pcsRiderVictorySourceInfo) {
+                    heading.textContent = translate("No race results available");
+                    description.textContent = translate("Pinned rider results are loading.");
+                } else {
+                    heading.textContent = translate("No pinned rider wins in the available results.");
+                    description.textContent = "";
+                }
+                empty.append(heading, description);
+            }
+            victories.forEach(({ race, rider, sourceUrl }) => {
+                const row = document.createElement("tr");
+                const raceCell = appendCell(row, race.name);
+                if (sourceUrl) {
+                    const link = document.createElement("a");
+                    link.href = sourceUrl;
+                    link.target = "_blank";
+                    link.rel = "noopener noreferrer";
+                    link.textContent = race.name;
+                    raceCell.replaceChildren(link);
+                }
+                appendCell(row, formatDate(race.date));
+                appendCell(row, rider.name);
+                appendCell(row, rider.team || translate("Not listed"));
+                appendCell(row, victoryTypeLabel(race, rider));
+                body.append(row);
+            });
+        }
+
+        async function loadPinnedRiderVictories() {
+            const requestId = ++pcsRiderVictoriesRequest;
+            const pinnedIds = [...favorites];
+            if (!pinnedIds.length) {
+                pcsRiderProfiles = [];
+                pcsRiderVictories = [];
+                pcsRiderVictorySourceInfo = null;
+                renderVictories();
+                return;
+            }
+
+            const params = new URLSearchParams();
+            pinnedIds.forEach((id) => params.append("id", id));
+            try {
+                const response = await fetch(`/api/rider-victories?${params}`, {
+                    cache: "no-store",
+                    headers: { Accept: "application/json" }
+                });
+                const payload = await response.json();
+                if (!response.ok) {
+                    throw new Error(payload.error || `Pinned rider results request failed (${response.status}).`);
+                }
+                if (!Array.isArray(payload.riders) || !Array.isArray(payload.victories)) {
+                    throw new Error("The pinned rider results feed returned an invalid response.");
+                }
+                if (requestId !== pcsRiderVictoriesRequest) return;
+                pcsRiderProfiles = payload.riders;
+                pcsRiderVictories = payload.victories;
+                pcsRiderVictorySourceInfo = payload.source_info || null;
+            } catch (error) {
+                if (requestId !== pcsRiderVictoriesRequest) return;
+                pcsRiderProfiles = [];
+                pcsRiderVictories = [];
+                pcsRiderVictorySourceInfo = {
+                    warning: error.message || "Pinned rider results could not be loaded."
+                };
+                console.error("Could not load pinned rider victories.", error);
+            }
+            renderLeaderboard();
+            renderRiderStandings();
+            renderVictories();
+        }
+
+        function isRaceWinner(rider) {
+            return rider.winner === true
+                || Number(rider.position ?? rider.rank) === 1;
+        }
+
+        function riderSpecialty(rider) {
+            const pinnedProfile = pcsRiderProfiles.find((profile) => profile.id === rider.id);
+            const specialty = rider.specialty || rider.speciality || pinnedProfile?.specialty;
+            return typeof specialty === "string" ? specialty.trim() : "";
+        }
+
+        function victoryTypeLabel(race, rider) {
+            const rawType = rider.victory_type || rider.finish_type
+                || rider.victoryType || rider.finishType
+                || race.victory_type || race.finish_type
+                || race.victoryType || race.finishType
+                || "";
+            const incidentText = incidents
+                .filter((incident) => incident.race_id === race.id || incident.race === race.name)
+                .map((incident) => `${incident.title || ""} ${incident.description || ""}`)
+                .join(" ");
+            const normalized = `${rawType} ${rawType ? "" : incidentText}`
+                .toLocaleLowerCase()
+                .replace(/[_-]+/g, " ")
+                .replace(/\s+/g, " ")
+                .trim();
+
+            if (
+                normalized.includes("breakaway sprint")
+                || normalized.includes("break away sprint")
+                || normalized === "breakaway-sprint"
+            ) return translate("Breakaway sprint victory");
+            if (
+                normalized.includes("bunch sprint")
+                || normalized.includes("mass sprint")
+                || normalized === "sprint"
+            ) return translate("Bunch sprint");
+            if (
+                normalized.includes("breakaway")
+                || normalized.includes("break away")
+                || normalized.includes("solo")
+            ) return translate("Breakaway victory");
+            return translate("Not specified");
+        }
+
+        function getRiderRows() {
+            if (riderStandings.length) return riderStandings;
+            const derived = new Map();
+            races.filter((race) => race.status === "finished"
+                && race.date.slice(0, 4) === String(new Date().getFullYear())).forEach((race) => {
+                race.riders.forEach((rider) => {
+                    const row = derived.get(rider.id) || {
+                        id: rider.id,
+                        name: rider.name,
+                        team: rider.team || "",
+                        wins: 0,
+                        total_wins: null,
+                        uci_points: null
+                    };
+                    if (rider.position === 1) row.wins += 1;
+                    derived.set(rider.id, row);
+                });
+            });
+            return [...derived.values()];
+        }
+
+        function renderRiderStandings() {
+            const body = document.querySelector("#standings-rows");
+            const head = document.querySelector("#standings-head");
+            body.replaceChildren();
+            const query = document.querySelector("#standings-search").value.trim().toLocaleLowerCase();
+            if (riderRoster.length) {
+                head.replaceChildren();
+                ["Rider", "Team", "Country", "Pin"].forEach((label) => {
+                    const cell = document.createElement("th");
+                    cell.textContent = translate(label);
+                    head.append(cell);
+                });
+                const rows = riderRoster.filter((rider) =>
+                    `${rider.name} ${rider.team} ${rider.country || ""}`.toLocaleLowerCase().includes(query)
+                );
+                document.querySelector("#rider-standings-source").textContent = translate(
+                    "{source} roster · {count} riders · refreshed {time}",
+                    {
+                        source: raceSourceInfo?.rider_roster_source || "Official UCI WorldTour",
+                        count: riderRoster.length,
+                        time: lastRacesLoadedAt
+                            ? new Intl.DateTimeFormat(currentLanguage, { timeStyle: "short" })
+                                .format(new Date(lastRacesLoadedAt))
+                            : "—"
+                    }
+                );
+                const empty = document.querySelector("#standings-empty");
+                empty.hidden = rows.length > 0;
+                empty.replaceChildren();
+                if (!rows.length) {
+                    const heading = document.createElement("strong");
+                    heading.textContent = translate(query ? "No matching riders" : "No WorldTour riders available");
+                    empty.append(heading);
+                }
+                rows.forEach((rider) => {
+                    const row = document.createElement("tr");
+                    appendCell(row, rider.name);
+                    appendCell(row, rider.team);
+                    appendCell(row, rider.country);
+                    const pinCell = appendCell(row, "");
+                    const pin = document.createElement("button");
+                    pin.type = "button";
+                    pin.className = "pin-button";
+                    pin.textContent = favorites.has(rider.id) ? "★" : "☆";
+                    pin.setAttribute("aria-label", `${translate(favorites.has(rider.id) ? "Unpin" : "Pin")} ${rider.name}`);
+                    pin.setAttribute("aria-pressed", String(favorites.has(rider.id)));
+                    pin.addEventListener("click", () => {
+                        toggleFavorite(rider);
+                        renderRiderStandings();
+                    });
+                    pinCell.replaceChildren(pin);
+                    body.append(row);
+                });
+                return;
+            }
+
+            head.replaceChildren();
+            ["Rank", "Rider", "Team", "Season wins", "Total wins", "UCI points", "Pin"]
+                .forEach((label) => {
+                    const cell = document.createElement("th");
+                    cell.textContent = translate(label);
+                    head.append(cell);
+                });
+            const rows = getRiderRows()
+                .filter((rider) => `${rider.name} ${rider.team || ""}`.toLocaleLowerCase().includes(query))
+                .sort((left, right) => (right.wins || 0) - (left.wins || 0)
+                    || (right.uci_points || 0) - (left.uci_points || 0)
+                    || left.name.localeCompare(right.name));
+            document.querySelector("#rider-standings-source").textContent = riderStandings.length
+                ? translate("Rider rankings from {source}", { source: raceDataSource })
+                : translate("Wins derived from finished race results; UCI points need an explicit standings feed");
+            document.querySelector("#standings-empty").hidden = rows.length > 0;
+            rows.forEach((rider, index) => {
+                const row = document.createElement("tr");
+                appendCell(row, rider.rank || index + 1);
+                appendCell(row, rider.name);
+                appendCell(row, rider.team);
+                appendCell(row, rider.wins);
+                appendCell(row, rider.total_wins);
+                appendCell(row, rider.uci_points);
+                const pinCell = appendCell(row, "");
+                const pin = document.createElement("button");
+                pin.type = "button";
+                pin.className = "pin-button";
+                pin.textContent = favorites.has(rider.id) ? "★" : "☆";
+                pin.setAttribute("aria-label", `${translate(favorites.has(rider.id) ? "Unpin" : "Pin")} ${rider.name}`);
+                pin.setAttribute("aria-pressed", String(favorites.has(rider.id)));
+                pin.addEventListener("click", () => {
+                    toggleFavorite(rider);
+                    renderRiderStandings();
+                });
+                pinCell.replaceChildren(pin);
+                body.append(row);
+            });
+        }
+
+        function normalizeTier(tier) {
+            const value = String(tier || "").toLowerCase().replace(/[^a-z]/g, "");
+            if (value.includes("worldtour")) return "worldtour";
+            if (value.includes("proteam")) return "proteam";
+            if (value.includes("continental")) return "continental";
+            return "other";
+        }
+
+        function getTeamRows() {
+            if (teamStandings.length) return teamStandings;
+            const derived = new Map();
+            getRiderRows().forEach((rider) => {
+                if (!rider.team) return;
+                const row = derived.get(rider.team) || {
+                    id: rider.team,
+                    name: rider.team,
+                    tier: rider.team_tier || "",
+                    wins: 0,
+                    total_wins: null,
+                    uci_points: null
+                };
+                row.wins += Number(rider.wins) || 0;
+                derived.set(rider.team, row);
+            });
+            return [...derived.values()];
+        }
+
+        function renderTeamStandings() {
+            const body = document.querySelector("#team-rows");
+            body.replaceChildren();
+            const filter = document.querySelector("#team-tier-filter").value;
+            const query = document.querySelector("#team-search").value.trim().toLocaleLowerCase();
+            const rows = getTeamRows()
+                .filter((team) => filter === "all" || normalizeTier(team.tier) === filter)
+                .filter((team) =>
+                    `${team.name} ${team.country || ""} ${team.continent || ""} ${team.gender || ""} ${team.tier || ""}`
+                        .toLocaleLowerCase().includes(query)
+                )
+                .sort((left, right) => (right.uci_points || 0) - (left.uci_points || 0)
+                    || (right.wins || 0) - (left.wins || 0)
+                    || left.name.localeCompare(right.name));
+            document.querySelector("#team-standings-source").textContent = teamStandings.length
+                ? translate("Team entries and available rankings from {source}", { source: raceDataSource })
+                : translate("Wins derived from finished race results; UCI team points and categories need a team feed");
+            document.querySelector("#teams-empty").hidden = rows.length > 0;
+            rows.forEach((team, index) => {
+                const row = document.createElement("tr");
+                appendCell(row, team.rank ?? "—");
+                appendCell(row, team.name);
+                const countryCell = appendCell(row, team.country);
+                if (team.country) {
+                    countryCell.title = translate("UCI country code: {country}", { country: team.country });
+                }
+                appendCell(row, team.gender ? translate(team.gender) : "");
+                appendCell(row, translate(team.tier || "Unknown"));
+                appendCell(row, team.wins);
+                appendCell(row, team.total_wins);
+                appendCell(row, team.uci_points);
+                body.append(row);
+            });
+        }
+
+        async function loadRaces() {
+            if (racesLoading) return;
+            racesLoading = true;
+            const refreshButton = document.querySelector("#refresh");
+            if (refreshButton) refreshButton.disabled = true;
+            showNotice("");
+            try {
+                const response = await fetch("/api/races", {
+                    cache: "no-store",
+                    headers: { Accept: "application/json" }
+                });
+                const payload = await response.json();
+                if (!response.ok) throw new Error(payload.error || `Race data request failed (${response.status}).`);
+                if (!Array.isArray(payload.races)) throw new Error("The race feed returned an invalid response.");
+                if (payload.rider_standings != null && !Array.isArray(payload.rider_standings)) {
+                    throw new Error("The race feed returned invalid rider standings.");
+                }
+                if (payload.rider_roster != null && !Array.isArray(payload.rider_roster)) {
+                    throw new Error("The race feed returned invalid WorldTour riders.");
+                }
+                if (payload.team_standings != null && !Array.isArray(payload.team_standings)) {
+                    throw new Error("The race feed returned invalid team standings.");
+                }
+                if (payload.incidents != null && !Array.isArray(payload.incidents)) {
+                    throw new Error("The race feed returned invalid incident data.");
+                }
+                races = payload.races;
+                riderStandings = payload.rider_standings || [];
+                riderRoster = payload.rider_roster || [];
+                teamStandings = payload.team_standings || [];
+                incidents = payload.incidents || [];
+                raceSourceInfo = payload.source_info || null;
+                raceDataLive = Boolean(payload.live_data);
+                raceDataSource = payload.source_info?.name || payload.source || "";
+                raceLoadError = "";
+                lastRacesLoadedAt = Date.now();
+                const disciplineRaces = getDisciplineRaces();
+                if (autoFollowEvent || !disciplineRaces.some((race) => race.id === selectedRaceId)) {
+                    selectedRaceId = closestRace(disciplineRaces)?.id || null;
+                }
+                renderRaces(true);
+                renderLeaderboard();
+                renderFavorites();
+                void loadPinnedRiderVictories();
+                renderIntelligence();
+                renderRaceDataStatus();
+                if (!payload.live_data) showNotice("Official race schedules are available. Live timing and results require a connected feed.");
+                void notifyRaceEvents().catch((error) => {
+                    console.error("Could not send race reminders.", error);
+                    renderReminderSettings(translate("Could not show notifications. Check browser permission settings."));
+                });
+                await checkAlerts();
+            } catch (error) {
+                console.error("Could not load race data.", error);
+                raceLoadError = error.message;
+                renderRaceDataStatus();
+                showNotice("Could not load race data: {error}", true, { error: error.message });
+            } finally {
+                racesLoading = false;
+                if (refreshButton) refreshButton.disabled = false;
+            }
+        }
+
+        function refreshDataIfStale() {
+            if (document.visibilityState !== "visible") return;
+            const now = Date.now();
+            if (now - lastRacesLoadedAt >= 60000) loadRaces();
+            if (now - lastIntelligenceLoadedAt >= 600000) loadIntelligence();
+        }
+
+        function showPage(pageName) {
+            document.querySelectorAll(".app-page").forEach((page) => {
+                page.classList.toggle("active", page.dataset.page === pageName);
+            });
+            document.querySelectorAll(".nav-button").forEach((button) => {
+                if (button.dataset.target === pageName) button.setAttribute("aria-current", "page");
+                else button.removeAttribute("aria-current");
+            });
+            if (pageName === "race") renderRaces(true);
+            if (pageName === "settings") loadSettings();
+        }
+
+        async function apiRequest(url, options = {}) {
+            const headers = new Headers(options.headers || {});
+            if (options.method && options.method !== "GET" && csrfToken) {
+                headers.set("X-CSRF-Token", csrfToken);
+            }
+            const response = await fetch(url, { ...options, headers });
+            const payload = await response.json().catch(() => ({}));
+            return { response, payload };
+        }
+
+        function setAuthMode(mode) {
+            const register = mode === "register";
+            document.querySelector("#login-form").hidden = register;
+            document.querySelector("#register-form").hidden = !register;
+            document.querySelector("#show-login").classList.toggle("active", !register);
+            document.querySelector("#show-register").classList.toggle("active", register);
+            document.querySelector("#auth-title").textContent = register ? "Create your account" : "Welcome back";
+        }
+
+        function renderAccountAccess() {
+            const isGuest = !signedInUser;
+            document.querySelectorAll(".account-only").forEach((section) => {
+                section.hidden = isGuest;
+            });
+            document.querySelector("#guest-account-note").hidden = !isGuest;
+            document.querySelector("#header-account").textContent = isGuest
+                ? translate("Sign in")
+                : signedInUser.email.split("@")[0];
+        }
+
+        function renderPushSettings(message = "") {
+            const supported = "PushManager" in window && "serviceWorker" in navigator;
+            const configured = Boolean(pushConfiguration?.enabled);
+            const isSubscribed = Boolean(pushSubscription);
+            document.querySelector("#enable-push").hidden = !supported || (configured && isSubscribed);
+            document.querySelector("#disable-push").hidden = !isSubscribed;
+            document.querySelector("#push-status").textContent = message || (
+                !supported
+                    ? translate("Background push is not supported in this browser.")
+                    : !configured
+                        ? translate("Background push is not configured on the server yet.")
+                        : isSubscribed
+                            ? translate("Background push is enabled on this device.")
+                            : translate("Background push is off on this device.")
+            );
+        }
+
+        function decodeApplicationServerKey(value) {
+            const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+            const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+            return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+        }
+
+        async function savePushSubscription() {
+            if (!signedInUser || !pushSubscription) return;
+            const { response, payload } = await apiRequest("/api/push/subscriptions", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    subscription: pushSubscription.toJSON(),
+                    pinned_rider_ids: [...favorites],
+                    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+                })
+            });
+            if (!response.ok) throw new Error(payload.error || "Could not save this device's push subscription.");
+        }
+
+        async function loadPushSettings() {
+            if (!signedInUser) return;
+            try {
+                const { response, payload } = await apiRequest("/api/push/config", {
+                    cache: "no-store",
+                    headers: { Accept: "application/json" }
+                });
+                if (!response.ok) throw new Error(payload.error || "Could not check push configuration.");
+                pushConfiguration = payload;
+                if (payload.enabled && "PushManager" in window && "serviceWorker" in navigator) {
+                    const registration = await navigator.serviceWorker.ready;
+                    pushSubscription = await registration.pushManager.getSubscription();
+                    if (pushSubscription) await savePushSubscription();
+                }
+                renderPushSettings();
+            } catch (error) {
+                console.error("Could not load background push settings.", error);
+                renderPushSettings(error.message);
+            }
+        }
+
+        async function finishAuthentication(payload) {
+            csrfToken = payload.csrf_token;
+            signedInUser = payload.user;
+            renderAccountAccess();
+            document.querySelector("#account-email").textContent = signedInUser.email;
+            authDialog.close();
+            await loadSettings();
+            await loadPushSettings();
+            await loadRaces();
+            await loadIntelligence();
+            if (!window.raceRefreshTimer) {
+                window.raceRefreshTimer = window.setInterval(loadRaces, 60000);
+            }
+            if (!window.intelligenceRefreshTimer) {
+                window.intelligenceRefreshTimer = window.setInterval(loadIntelligence, 600000);
+            }
+        }
+
+        async function submitAuthentication(form, endpoint, errorSelector) {
+            const fields = Object.fromEntries(new FormData(form).entries());
+            try {
+                const { response, payload } = await apiRequest(endpoint, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(fields)
+                });
+                if (!response.ok) throw new Error(payload.error || "Could not authenticate.");
+                await finishAuthentication(payload);
+            } catch (error) {
+                document.querySelector(errorSelector).textContent = error.message;
+            }
+        }
+
+        async function loadSettings() {
+            if (!signedInUser) return;
+            try {
+                const { response, payload } = await apiRequest("/api/settings");
+                if (!response.ok) throw new Error(payload.error || "Could not load settings.");
+                userSettings = payload;
+                document.querySelector("#account-email").textContent = payload.email;
+                document.querySelector("#header-account").textContent = payload.email.split("@")[0];
+                document.querySelector("#notification-email").value = payload.notification_email || "";
+                document.querySelector("#notify-crashes").checked = payload.notify_crashes;
+                document.querySelector("#notify-attacks").checked = payload.notify_attacks;
+                document.querySelector("#notify-wins").checked = payload.notify_wins;
+                document.querySelector("#email-status").textContent = payload.email_configured
+                    ? translate("SMTP is configured. Alerts use only incidents and results from your data feed.")
+                    : translate("SMTP is not configured on Flask yet. Set SMTP_HOST and SMTP_FROM on the server to send email.");
+            } catch (error) {
+                document.querySelector("#preferences-message").textContent = error.message;
+                document.querySelector("#preferences-message").className = "settings-message error";
+            }
+        }
+
+        async function checkAlerts() {
+            if (!signedInUser || !userSettings?.notification_email || !userSettings.email_configured) return;
+            try {
+                const { response, payload } = await apiRequest("/api/alerts/check", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ pinned_rider_ids: [...favorites] })
+                });
+                if (!response.ok) throw new Error(payload.error || "Could not check race alerts.");
+                if (payload.sent) {
+                    const message = document.querySelector("#preferences-message");
+                    message.textContent = translate("{count} new race alert email(s) sent.", { count: payload.sent });
+                    message.className = "settings-message success";
+                }
+            } catch (error) {
+                console.error("Could not check race alerts.", error);
+                const message = document.querySelector("#preferences-message");
+                message.textContent = `Alert check failed: ${error.message}`;
+                message.className = "settings-message error";
+            }
+        }
+
+        document.querySelector("#show-login").addEventListener("click", () => setAuthMode("login"));
+        document.querySelector("#show-register").addEventListener("click", () => setAuthMode("register"));
+        document.querySelector("#login-form").addEventListener("submit", (event) => {
+            event.preventDefault();
+            submitAuthentication(event.currentTarget, "/api/auth/login", "#login-error");
+        });
+        document.querySelector("#register-form").addEventListener("submit", (event) => {
+            event.preventDefault();
+            submitAuthentication(event.currentTarget, "/api/auth/register", "#register-error");
+        });
+        document.querySelectorAll(".nav-button").forEach((button) => {
+            button.addEventListener("click", () => showPage(button.dataset.target));
+        });
+        document.querySelector("#enable-reminders").addEventListener("click", async () => {
+            if (!("Notification" in window)) {
+                renderReminderSettings(translate("Browser notifications are not supported here."));
+                return;
+            }
+            try {
+                const permission = await Notification.requestPermission();
+                if (permission !== "granted") {
+                    renderReminderSettings(translate("Allow notifications in browser settings to enable reminders."));
+                    return;
+                }
+                remindersEnabled = true;
+                localStorage.setItem(REMINDER_ENABLED_KEY, "true");
+                renderReminderSettings();
+                await notifyRaceEvents();
+            } catch (error) {
+                console.error("Could not enable race reminders.", error);
+                renderReminderSettings(translate("Could not enable notifications. Check browser permission settings."));
+            }
+        });
+        document.querySelector("#enable-push").addEventListener("click", async () => {
+            try {
+                if (!pushConfiguration?.enabled) {
+                    await loadPushSettings();
+                    if (!pushConfiguration?.enabled) {
+                        renderPushSettings(translate("Background push is not configured on the server yet."));
+                        return;
+                    }
+                }
+                if (!("PushManager" in window) || !("Notification" in window)) {
+                    renderPushSettings(translate("Background push is not supported in this browser."));
+                    return;
+                }
+                const permission = await Notification.requestPermission();
+                if (permission !== "granted") {
+                    renderPushSettings(translate("Allow notifications in browser settings to enable push."));
+                    return;
+                }
+                const registration = await navigator.serviceWorker.ready;
+                pushSubscription = await registration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: decodeApplicationServerKey(pushConfiguration.public_key)
+                });
+                await savePushSubscription();
+                renderPushSettings();
+            } catch (error) {
+                console.error("Could not enable background push.", error);
+                renderPushSettings(error.message);
+            }
+        });
+        document.querySelector("#disable-push").addEventListener("click", async () => {
+            if (!pushSubscription) return;
+            try {
+                const { response, payload } = await apiRequest("/api/push/subscriptions", {
+                    method: "DELETE",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ endpoint: pushSubscription.endpoint })
+                });
+                if (!response.ok) throw new Error(payload.error || "Could not remove the push subscription.");
+                await pushSubscription.unsubscribe();
+                pushSubscription = null;
+                renderPushSettings(translate("Background push is off on this device."));
+            } catch (error) {
+                console.error("Could not disable background push.", error);
+                renderPushSettings(error.message);
+            }
+        });
+        document.querySelector("#disable-reminders").addEventListener("click", () => {
+            remindersEnabled = false;
+            try {
+                localStorage.removeItem(REMINDER_ENABLED_KEY);
+            } catch (error) {
+                console.error("Could not save the reminder preference.", error);
+            }
+            renderReminderSettings(translate("Notifications are off."));
+        });
+        document.querySelector("#language-select").addEventListener("change", (event) => {
+            currentLanguage = event.currentTarget.value;
+            try {
+                localStorage.setItem(LANGUAGE_KEY, currentLanguage);
+            } catch (error) {
+                console.error("Could not save the language preference.", error);
+                showNotice("Your browser could not save the language preference.", true);
+            }
+            applyLanguage();
+            renderRaces();
+            renderLeaderboard();
+            renderFavorites();
+            renderIntelligence();
+            renderRaceDataStatus();
+            renderIntelligenceStatus();
+            renderReminderSettings();
+            showNotice(noticeMessage, noticeIsError, noticeValues);
+            if (userSettings) {
+                document.querySelector("#email-status").textContent = userSettings.email_configured
+                    ? translate("SMTP is configured. Alerts use only incidents and results from your data feed.")
+                    : translate("SMTP is not configured on Flask yet. Set SMTP_HOST and SMTP_FROM on the server to send email.");
+            }
+            renderIntelligenceChat();
+        });
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible") refreshDataIfStale();
+        });
+        window.addEventListener("focus", refreshDataIfStale);
+        window.addEventListener("pageshow", refreshDataIfStale);
+        document.querySelector("#header-account").addEventListener("click", () => {
+            if (signedInUser) showPage("settings");
+            else {
+                setAuthMode("login");
+                authDialog.showModal();
+            }
+        });
+        document.querySelector("#guest-sign-in").addEventListener("click", () => {
+            setAuthMode("register");
+            authDialog.showModal();
+        });
+        document.querySelector("#continue-guest").addEventListener("click", () => authDialog.close());
+        document.querySelector("#logout").addEventListener("click", async () => {
+            try {
+                const { response, payload } = await apiRequest("/api/auth/logout", { method: "POST" });
+                if (!response.ok) throw new Error(payload.error || "Could not sign out.");
+                signedInUser = null;
+                userSettings = null;
+                csrfToken = payload.csrf_token;
+                renderAccountAccess();
+                showPage("upcoming");
+            } catch (error) {
+                showNotice(error.message, true);
+            }
+        });
+
+        document.querySelector("#delete-account-form").addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const message = document.querySelector("#delete-account-message");
+            if (document.querySelector("#delete-account-confirmation").value !== "DELETE") {
+                message.textContent = translate("Type DELETE exactly to confirm.");
+                message.className = "settings-message error";
+                return;
+            }
+            try {
+                const { response, payload } = await apiRequest("/api/account", {
+                    method: "DELETE",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        password: document.querySelector("#delete-account-password").value,
+                        confirmation: document.querySelector("#delete-account-confirmation").value
+                    })
+                });
+                if (!response.ok) throw new Error(payload.error || "Could not delete the account.");
+                signedInUser = null;
+                userSettings = null;
+                csrfToken = payload.csrf_token;
+                if (pushSubscription) await pushSubscription.unsubscribe();
+                pushSubscription = null;
+                try {
+                    for (const key of [FAVORITES_KEY, LANGUAGE_KEY, "peloton-auto-follow-event", REMINDER_ENABLED_KEY, REMINDER_HISTORY_KEY]) {
+                        localStorage.removeItem(key);
+                    }
+                } catch (storageError) {
+                    console.error("Could not clear browser preferences after account deletion.", storageError);
+                }
+                favorites.clear();
+                remindersEnabled = false;
+                currentLanguage = "en";
+                intelligenceChatHistory = [];
+                applyLanguage();
+                renderAccountAccess();
+                renderReminderSettings(translate("Notifications are off."));
+                document.querySelector("#delete-account-form").reset();
+                renderRaces();
+                renderFavorites();
+                renderIntelligenceChat();
+                showPage("upcoming");
+                showNotice("Your account and saved server data were deleted. You can continue as a guest.");
+            } catch (error) {
+                message.textContent = error.message;
+                message.className = "settings-message error";
+            }
+        });
+
+        document.querySelector("#preferences-form").addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const message = document.querySelector("#preferences-message");
+            const payload = {
+                notification_email: document.querySelector("#notification-email").value.trim(),
+                notify_crashes: document.querySelector("#notify-crashes").checked,
+                notify_attacks: document.querySelector("#notify-attacks").checked,
+                notify_wins: document.querySelector("#notify-wins").checked
+            };
+            try {
+                const { response, payload: result } = await apiRequest("/api/settings", {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                if (!response.ok) throw new Error(result.error || "Could not save settings.");
+                message.textContent = translate("Alert settings saved.");
+                message.className = "settings-message success";
+                await loadSettings();
+                await checkAlerts();
+            } catch (error) {
+                message.textContent = error.message;
+                message.className = "settings-message error";
+            }
+        });
+        document.querySelector("#password-form").addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const message = document.querySelector("#password-message");
+            try {
+                const { response, payload } = await apiRequest("/api/settings/password", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        current_password: document.querySelector("#current-password").value,
+                        new_password: document.querySelector("#new-password").value
+                    })
+                });
+                if (!response.ok) throw new Error(payload.error || "Could not change password.");
+                message.textContent = translate("Password changed.");
+                message.className = "settings-message success";
+                event.currentTarget.reset();
+            } catch (error) {
+                message.textContent = error.message;
+                message.className = "settings-message error";
+            }
+        });
+        document.querySelector("#test-email").addEventListener("click", async () => {
+            const message = document.querySelector("#preferences-message");
+            try {
+                const { response, payload } = await apiRequest("/api/settings/test-email", { method: "POST" });
+                if (!response.ok) throw new Error(payload.error || "Could not send test email.");
+                message.textContent = translate("Test email sent.");
+                message.className = "settings-message success";
+            } catch (error) {
+                message.textContent = error.message;
+                message.className = "settings-message error";
+            }
+        });
+        document.querySelector("#refresh-data").addEventListener("click", loadRaces);
+        autoFollowButton.addEventListener("click", () => {
+            autoFollowEvent = !autoFollowEvent;
+            saveAutoFollowPreference();
+            if (autoFollowEvent) {
+                raceSearchInput.value = "";
+                selectedRaceId = closestRace(getDisciplineRaces())?.id || null;
+                searchInput.value = "";
+                renderRaces(true);
+                renderLeaderboard();
+            } else {
+                renderAutoFollowControl();
+            }
+        });
+        raceDisciplineFilter.addEventListener("change", () => {
+            raceSearchInput.value = "";
+            const disciplineRaces = getDisciplineRaces();
+            if (autoFollowEvent || !disciplineRaces.some((race) => race.id === selectedRaceId)) {
+                selectedRaceId = closestRace(disciplineRaces)?.id || null;
+            }
+            searchInput.value = "";
+            renderRaces(true);
+            renderLeaderboard();
+        });
+        raceSearchInput.addEventListener("input", () => renderRaces());
+        document.querySelector("#refresh-intelligence").addEventListener("click", () => loadIntelligence(true));
+        document.querySelector("#clear-intelligence-chat").addEventListener("click", () => {
+            intelligenceChatHistory = [];
+            renderIntelligenceChat();
+        });
+        document.querySelector("#intel-chat-form").addEventListener("submit", (event) => {
+            event.preventDefault();
+            const question = intelligenceChatQuestion.value.trim();
+            if (!question) return;
+            if (!signedInUser) {
+                setAuthMode("login");
+                authDialog.showModal();
+                return;
+            }
+            intelligenceChatQuestion.value = "";
+            sendIntelligenceQuestion(question);
+        });
+        intelligenceChatQuestion.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                document.querySelector("#intel-chat-form").requestSubmit();
+            }
+        });
+        document.querySelectorAll(".intel-filter").forEach((button) => {
+            button.addEventListener("click", () => {
+                intelligenceCategory = button.dataset.category;
+                document.querySelectorAll(".intel-filter").forEach((filter) => {
+                    filter.setAttribute("aria-pressed", String(filter === button));
+                });
+                renderIntelligence();
+            });
+        });
+        document.querySelector("#standings-search").addEventListener("input", renderRiderStandings);
+        document.querySelector("#victory-rider-filter").addEventListener("change", (event) => {
+            selectedVictoryRiderId = event.currentTarget.value;
+            renderVictories();
+        });
+        document.querySelector("#team-search").addEventListener("input", renderTeamStandings);
+        document.querySelector("#team-tier-filter").addEventListener("change", renderTeamStandings);
+
+        window.addEventListener("beforeinstallprompt", (event) => {
+            event.preventDefault();
+            installPrompt = event;
+            document.querySelector("#install-app").hidden = false;
+        });
+        document.querySelector("#install-app").addEventListener("click", async () => {
+            if (!installPrompt) return;
+            installPrompt.prompt();
+            await installPrompt.userChoice;
+            installPrompt = null;
+            document.querySelector("#install-app").hidden = true;
+        });
+
+        searchInput.addEventListener("input", renderLeaderboard);
+        document.querySelector("#refresh").addEventListener("click", loadRaces);
+        renderIntelligenceChat();
+
+        async function initializeApp() {
+            if ("serviceWorker" in navigator) {
+                const hadController = Boolean(navigator.serviceWorker.controller);
+                const updateCheckInterval = 15 * 60 * 1000;
+                let appRegistration;
+                let lastUpdateCheckAt = 0;
+                navigator.serviceWorker.addEventListener("controllerchange", () => {
+                    if (hadController) window.location.reload();
+                });
+                const checkForUpdates = () => {
+                    const now = Date.now();
+                    if (!appRegistration || now - lastUpdateCheckAt < updateCheckInterval) return;
+                    lastUpdateCheckAt = now;
+                    appRegistration.update().catch((error) => {
+                        console.error("Could not check for app updates.", error);
+                    });
+                };
+                navigator.serviceWorker.register("/service-worker.js", { updateViaCache: "none" })
+                    .then((registration) => {
+                        appRegistration = registration;
+                        checkForUpdates();
+                    })
+                    .catch((error) => {
+                        console.error("Could not register the app service worker.", error);
+                    });
+                document.addEventListener("visibilitychange", () => {
+                    if (document.visibilityState === "visible") checkForUpdates();
+                });
+            }
+            try {
+                const { response, payload } = await apiRequest("/api/auth/status");
+                if (!response.ok) throw new Error(payload.error || "Could not check account status.");
+                csrfToken = payload.csrf_token;
+                signedInUser = payload.user;
+                renderAccountAccess();
+                renderReminderSettings();
+                if (signedInUser) await loadSettings();
+                if (signedInUser) await loadPushSettings();
+                await loadRaces();
+                await loadIntelligence();
+                window.raceRefreshTimer = window.setInterval(loadRaces, 60000);
+                window.intelligenceRefreshTimer = window.setInterval(loadIntelligence, 600000);
+            } catch (error) {
+                showNotice("Could not start the app: {error}", true, { error: error.message });
+            }
+        }
+
+        initializeApp();
+    </script>
+</body>
+</html>
